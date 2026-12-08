@@ -18,17 +18,17 @@ if "bpy" in locals():
     # Dependencies first: a module is reloaded before the ones importing it.
     for _m in (units, geometry, connectors, head, body, library, props,  # noqa: F821
                sizing, ops_split, ops_fit, landmarks, measure, eyes,  # noqa: F821
-               references, autosplit, export, ui):  # noqa: F821
+               references, autosplit, export, ui, stamp):  # noqa: F821
         importlib.reload(_m)
 
 import bpy  # noqa: E402,F401
 
 from . import (autosplit, body, connectors, export, eyes, geometry, head,  # noqa: E402
                landmarks, library, measure, ops_fit, ops_split, props, references,
-               sizing, ui, units)
+               sizing, stamp, ui, units)
 
 _modules = (props, sizing, ops_split, ops_fit, landmarks, measure, eyes, references,
-            autosplit, export, ui)
+            autosplit, export, ui, stamp)
 
 
 def register():

@@ -19,4 +19,6 @@ jobs:
       - name: Install Blender as a Python module
         run: pip install bpy==5.1.2
       - name: Run tests
-        run: python tests/test_print_splitter.py
+        run: |
+          python tests/test_print_splitter.py
+          python tests/test_stamp.py

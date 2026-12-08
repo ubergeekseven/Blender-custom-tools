@@ -12,6 +12,8 @@ Get a model to the right real-world size, then cut it into printable pieces.
 * **Split:** cut with planes at any angle. Every piece gets a flat, closed cut
   face and pins, magnet pockets or screw holes to join it back up. It can also
   work out the cuts that make a big model fit your bed, and hollow pieces.
+* **Stamp & Cut:** click exact-size holes, slots or your own shapes onto a
+  model (or fill an area with them) and cut them out or add them on.
 * **Export:** 3MF or STL at true millimetre size for the slicer.
 
 Works with Blender 4.2 and newer as an extension, and should also work as a
@@ -228,6 +230,58 @@ shows the size, and the system console lists every piece. Set **Bed** to your
 printer's build volume (256 × 256 × 256 mm suits Bambu X1, P1 and A1). Export
 warns about pieces too big for it in every orientation.
 
+### Stamp & Cut
+
+Place exact-size shapes on a model, freeform sculpt or not, and cut them out
+or add them on: holes, slots, recesses, bosses, or any shape you model
+yourself (an air hole for an orchid pot, a logo, a socket). It's on the
+**Print Split** tab, under **Stamp & Cut**.
+
+1. **Size the model first.** Stamps are made at their real size.
+2. Choose **Cut** or **Add** and a shape:
+   * **Round** (Size is the diameter), **Rectangle**, **Slot** or **Hexagon**
+     (Size is across the flats). Round shapes are circumscribed, so a hole is
+     never smaller than the size shown.
+   * **Custom:** any mesh object, at its real size times *Scale*. Model it
+     with +Z pointing out of the surface. It is centred on the point you
+     click, with its top just above the surface.
+3. **Depth** is how far a cut goes in (more than the wall for a hole right
+   through), or how high an added shape stands. **Overlap** reaches a little
+   the other way, so the cut is clean on curved surfaces. **Facing:**
+   *Surface* points the shape along the surface, *View* straight at you.
+4. Click **Stamp**. An outline follows the mouse over the model; rest the
+   mouse and it shows the cut. While stamping:
+
+   | | |
+   |---|---|
+   | Click | place a stamp |
+   | Ctrl + Wheel | size up/down 5% |
+   | Shift + Wheel | turn 15° |
+   | Alt + Wheel | depth ± 0.5 mm |
+   | Tab | switch Cut / Add |
+   | Backspace | remove the last stamp |
+   | Esc, right-click, Enter | done |
+
+   The wheel on its own, the middle mouse button, the numpad and a 3D mouse
+   (SpaceMouse) still move the view. Move the mouse over the sidebar to change
+   any setting there mid-stamp; the outline follows.
+5. Stamps stay separate objects until you **Apply Stamps**: **Select**
+   them to move or delete some, or **Clear** them all. They follow the model
+   if you move it.
+
+**Fill an Area** places many at once with the current shape. Select faces in
+Edit Mode to fill just those, or nothing to fill the whole model.
+* **Rings:** rows round the model's Z axis, spaced *Spacing* apart round
+  each ring and *Row Spacing* between rings, every other ring shifted half a
+  step. Made for vases and pots.
+* **Even Spread:** an even spread over any shape, no two closer than
+  *Spacing*. Change *Seed* for a different spread.
+
+**Solver:** *Auto* uses Blender's fast Manifold boolean when the model is
+watertight (every edge joins two faces), otherwise the much slower Exact one;
+the panel warns when that happens. On a big sculpt, remesh it (Voxel Remesh)
+to make it watertight, or turn *Live Result* off while you place stamps.
+
 ### Units
 
 Settings are in millimetres. By default one Blender unit is one millimetre,
@@ -254,6 +308,8 @@ Tests run in real Blender, without a window:
 
 ```
 blender -b --factory-startup --python tests/test_print_splitter.py
+blender -b --factory-startup --python tests/test_stamp.py
 # or, with the PyPI module (pip install bpy):
 python tests/test_print_splitter.py
+python tests/test_stamp.py
 ```
