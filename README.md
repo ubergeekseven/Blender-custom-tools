@@ -1,10 +1,8 @@
-# Blender custom tools
+# Dot's Bench
 
-Blender add-ons for 3D printing work.
-
-## Print Splitter
-
-Get a model to the right real-world size, then cut it into printable pieces.
+A Blender add-on for making real things: get a model to the right
+real-world size, add exact-size features to it, and cut it into printable
+pieces. (It used to be called Print Splitter.)
 
 * **Scale & Fit:** size models against a head, a body part, a real-world
   object (card, battery, board…), a scan or photo with a known distance, or
@@ -12,35 +10,63 @@ Get a model to the right real-world size, then cut it into printable pieces.
 * **Split:** cut with planes at any angle. Every piece gets a flat, closed cut
   face and pins, magnet pockets or screw holes to join it back up. It can also
   work out the cuts that make a big model fit your bed, and hollow pieces.
+* **Stamp & Cut:** click exact-size holes, slots or your own shapes onto a
+  model (or fill an area with them) and cut them out or add them on.
 * **Export:** 3MF or STL at true millimetre size for the slicer.
 
 Works with Blender 4.2 and newer as an extension, and should also work as a
-legacy add-on in 3.6 to 4.1 (only 5.1 is tested).
+legacy add-on in 3.6 to 4.1 (5.1 and 5.2 are tested).
 
-### Install
+## Install
 
-Download `print_splitter-<version>.zip` from the
+Download `dots_bench-<version>.zip` from the
 [Releases](https://github.com/ubergeekseven/Blender-custom-tools/releases)
 page; don't unzip it. Or build it yourself:
 
 ```
-python tools/build_zip.py        # writes dist/print_splitter-<version>.zip
+python tools/build_zip.py        # writes dist/dots_bench-<version>.zip
 ```
 
 * **Blender 4.2+:** Edit > Preferences > Get Extensions > ⌄ (top right) >
   Install from Disk… and pick the zip.
 * **Blender 3.6–4.1:** Edit > Preferences > Add-ons > Install… and pick the zip.
 
-The tools are in the 3D Viewport sidebar (press **N**), on the **Print Split** tab.
+**Coming from Print Splitter?** Uninstall it first (Preferences > Get
+Extensions, or Add-ons). Dot's Bench is a new add-on to Blender, so they
+would otherwise both be on. Models made with Print Splitter keep working:
+cut pieces, pins, matching points and stamps are all recognised. Panel
+settings saved in old .blend files (head measurements, pin size…) go back to
+their defaults.
 
-### Scale & Fit
+The tools are in the 3D Viewport sidebar (press **N**), on the **Dot's Bench**
+tab.
+
+### Pie menu and pop-outs
+
+**Shift + Alt + D** in the 3D Viewport opens a pie menu at the mouse: start
+stamping, open the Stamp Settings, Fill an Area, Scale & Fit or Split panel
+right there, Apply Stamps, Select Stamps or Export. Handy with a 3D mouse,
+when the sidebar is closed.
+
+### Preferences
+
+Edit > Preferences > Add-ons (or Get Extensions) > Dot's Bench:
+
+* **Show in the sidebar:** hide the areas you aren't using.
+* **Pie menu:** change its hotkey.
+
+Blender doesn't let an add-on colour its own sidebar tab: tab colours come from
+the theme (Preferences > Themes) and apply to every tab. Drag the sidebar's
+edge to make it wider; Blender remembers the width.
+
+## Scale & Fit
 
 Pick what you're sizing at the top of the panel; the panel then shows the
 tools for that job. Every workflow has a **reference** (what you measure
 against) and an **item** (what you're sizing), named for the job: head and
 mask, hand and glove, finger and ring…
 
-#### Matching points
+### Matching points
 
 Most workflows size the item by **matching points**. A point marks the same
 spot on both, such as the crown of the head on the head and on the mask.
@@ -67,7 +93,7 @@ spot on both, such as the crown of the head on the head and on the mask.
 * **Scale to Clearance** grows or shrinks the item about the reference's
   centre until the closest gap is exactly *Min Gap*.
 
-#### Head: masks, helmets, hats
+### Head: masks, helmets, hats
 
 1. Measure the head:
    * **Width:** widest point above the ears, ears not included.
@@ -101,7 +127,7 @@ other points on it with **Add on Head** using the same names.
 box to your three measurements. Don't use it on a mask: ears or horns would
 count toward its size.
 
-#### Body part: gloves, bracers, rings, armour, props
+### Body part: gloves, bracers, rings, armour, props
 
 Choose a part, enter its measurements and click **Add …**. Each comes with
 named points:
@@ -116,7 +142,7 @@ named points:
 | Torso | chest, waist and neck circumference, shoulder width, waist to neck | neck front/back, shoulders, chest, waist |
 | Whole body | height | top of head, chin, shoulders, hands, heels |
 
-#### Real-world object
+### Real-world object
 
 Add an object at its real size with named points: an ID/bank card,
 A4/A5/Letter paper, 150/300 mm rulers, coins, batteries (AA to D, 9 V,
@@ -128,7 +154,7 @@ A typical use: photograph something next to a bank card, bring the photo in
 with **Image**, add the card, mark its four corners on the photo and **Fit to
 Points**. The photo is now true size.
 
-#### Known distance: scans, photos, any model
+### Known distance: scans, photos, any model
 
 **Import Scan or Model** (STL, OBJ, PLY, glTF, FBX, with a units choice) or
 **Image** (a photo on a plane, facing front, side or top). Then:
@@ -139,12 +165,12 @@ Points**. The photo is now true size.
 2. Type the **Real Distance** and click **Scale to Match**. **Uniform** keeps
    the shape; **Along A-B only** stretches just in that direction.
 
-#### Fit the print bed
+### Fit the print bed
 
 Scales the selection evenly to fill the bed (with a margin). *Allow turning*
 sizes for the best orientation.
 
-### Splitting a model
+## Splitting a model
 
 **Get the size right first.** Holes, pins, pockets and screw holes are made at
 their real size, so scaling pieces after cutting makes them stop fitting. The
@@ -167,7 +193,7 @@ their new sizes, and **Undo Scaling After Cut** puts them back.
 To cut again, click any piece and add a new plane; it goes on the selected
 piece. Cutting `Mask_B` gives `Mask_B_A` and `Mask_B_B`.
 
-#### Connectors
+### Connectors
 
 * **Pins:** hexagonal pins printed lying on a flat side, so layer lines run
   along the pin, in round holes with the corners against the wall.
@@ -191,7 +217,7 @@ piece. Cutting `Mask_B` gives `Mask_B_A` and `Mask_B_B`.
 Holes are cut as true circles (the polygon sits outside the circle), so a hole
 is never smaller than the size shown.
 
-#### Auto split and hollow
+### Auto split and hollow
 
 * **Suggest Cuts to Fit Bed** adds the fewest evenly spaced cut planes that
   make every piece fit the bed (with the *Fill* margin). They're ordinary cut
@@ -204,7 +230,7 @@ is never smaller than the size shown.
   with an optional drain hole through its lowest point. Hollow after
   splitting, so connector holes keep a wall round them.
 
-#### Methods
+### Methods
 
 * **Boolean (Exact)**, the default: Blender's Exact boolean solver. It handles
   hollow shells (where the cut face is a ring) and multiple islands. The mesh
@@ -212,7 +238,7 @@ is never smaller than the size shown.
 * **Bisect + Fill:** cuts the mesh and fills the open cut. Try it, or *Hole
   Tolerant*, if the boolean gives an empty or broken piece.
 
-### Exporting for the slicer
+## Exporting for the slicer
 
 **Export for Printing** (under Split) writes the selected pieces and pins at
 true size in millimetres:
@@ -228,7 +254,69 @@ shows the size, and the system console lists every piece. Set **Bed** to your
 printer's build volume (256 × 256 × 256 mm suits Bambu X1, P1 and A1). Export
 warns about pieces too big for it in every orientation.
 
-### Units
+## Stamp & Cut
+
+Place exact-size shapes on a model, freeform sculpt or not, and cut them out
+or add them on: holes, slots, recesses, bosses, or any shape you model
+yourself (an air hole for an orchid pot, a logo, a socket). It's on the
+**Dot's Bench** tab, under **Stamp & Cut**.
+
+1. **Size the model first.** Stamps are made at their real size.
+2. **Stamp Onto** is the model that gets cut or added to; left empty, it's
+   the selected object. Choose **Cut** or **Add** and a shape:
+   * **Round** (Size is the diameter), **Rectangle**, **Slot** or **Hexagon**
+     (Size is across the flats). Round shapes are circumscribed, so a hole is
+     never smaller than the size shown.
+   * **Custom:** any mesh object as the **Brush Shape**, at its real size
+     times *Scale*, turned the way it sits in the scene. **Into Surface**
+     says which side of it goes into the model: *Bottom* (the default),
+     *Top*, *Front*, *Back*, *Left*, *Right*, or a face you pick with the
+     eyedropper (or **E** while stamping). No need to remodel or rotate the
+     shape. It is centred on the point you click. A cut goes in that side
+     first, its far end just above the surface; an add stands on that
+     side, just sunk in. The brush shape can't also be the model: if it's the
+     selected object, set **Stamp Onto**.
+3. **Depth** is how far a cut goes in (more than the wall for a hole right
+   through), or how high an added shape stands. **Overlap** reaches a little
+   the other way, so the cut is clean on curved surfaces. **Facing:**
+   *Surface* points the shape along the surface, *View* straight at you.
+4. Click **Stamp**. An outline follows the mouse over the model; rest the
+   mouse and it shows the cut. While stamping:
+
+   | | |
+   |---|---|
+   | Click | place a stamp |
+   | Ctrl + Wheel | size up/down 5% |
+   | Shift + Wheel | turn 15° |
+   | Alt + Wheel | depth ± 0.5 mm |
+   | Shift + Alt + D | pause and open Stamp Settings at the mouse (type exact values, then **Stamp** carries on) |
+   | F / Shift + F | next / previous side of a custom shape into the surface |
+   | E, then click the brush shape | that face goes into the surface |
+   | Tab | switch Cut / Add |
+   | Backspace | remove the last stamp |
+   | Esc, right-click, Enter | done |
+
+   The wheel on its own, the middle mouse button, the numpad and a 3D mouse
+   (SpaceMouse) still move the view. Move the mouse over the sidebar to change
+   any setting there mid-stamp; the outline follows.
+5. Stamps stay separate objects until you **Apply Stamps**: **Select**
+   them to move or delete some, or **Clear** them all. They follow the model
+   if you move it.
+
+**Fill an Area** places many at once with the current shape. Select faces in
+Edit Mode to fill just those, or nothing to fill the whole model.
+* **Rings:** rows round the model's Z axis, spaced *Spacing* apart round
+  each ring and *Row Spacing* between rings, every other ring shifted half a
+  step. Made for vases and pots.
+* **Even Spread:** an even spread over any shape, no two closer than
+  *Spacing*. Change *Seed* for a different spread.
+
+**Solver:** *Auto* uses Blender's fast Manifold boolean when the model is
+watertight (every edge joins two faces), otherwise the much slower Exact one;
+the panel warns when that happens. On a big sculpt, remesh it (Voxel Remesh)
+to make it watertight, or turn *Live Result* off while you place stamps.
+
+## Units
 
 Settings are in millimetres. By default one Blender unit is one millimetre,
 which is what STL, 3MF and OBJ files from printing sites use. Choose *Scene
@@ -240,20 +328,39 @@ fine; only the label is off. Export for Printing always writes true
 millimetres. Other exporters may apply the scene's unit scale and write the
 wrong size, so check sizes in the slicer if you use them.
 
-### Releasing
+## Releasing
 
-1. Bump `version` in `print_splitter/blender_manifest.toml` (and `bl_info` in
-   `print_splitter/__init__.py`).
+1. Bump `version` in `dots_bench/blender_manifest.toml` (and `bl_info` in
+   `dots_bench/__init__.py`).
 2. On GitHub: Releases > Draft a new release > create tag `v<version>` >
    Publish. The Release workflow runs the tests, builds the zip and attaches
    it to the release.
 
-### Tests
+## Tests
 
 Tests run in real Blender, without a window:
 
 ```
-blender -b --factory-startup --python tests/test_print_splitter.py
+blender -b --factory-startup --python tests/test_fit_split.py
+blender -b --factory-startup --python tests/test_stamp.py
 # or, with the PyPI module (pip install bpy):
-python tests/test_print_splitter.py
+python tests/test_fit_split.py
+python tests/test_stamp.py
 ```
+
+## Code layout
+
+```
+dots_bench/
+  __init__.py      registers everything, in sidebar order
+  prefs.py         add-on preferences (areas shown, pie hotkey)
+  props.py         settings shared by Scale & Fit and Split
+  popout.py        pie menu, pop-out panels, Stamp Settings dialog
+  core/            units, mesh helpers, size guards, panel base
+  fit/             Scale & Fit
+  split/           Split for Printing and export
+  stamp/           Stamp & Cut
+```
+
+A new area is a folder with its own `register()`/`unregister()`, added to
+`_modules` in `__init__.py`, to `prefs.AREAS` and its panel's `bench_area`.

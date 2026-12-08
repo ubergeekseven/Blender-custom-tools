@@ -1,7 +1,7 @@
 """Export pieces for a slicer at true millimetre size.
 
 STL files carry no units; slicers read their numbers as millimetres. 3MF
-files say their unit, and Print Splitter always writes millimetres. Either
+files say their unit, and Dot's Bench always writes millimetres. Either
 way the numbers come from the add-on's own unit setting, the same one its
 pins and holes were made with, whatever other exporters do with the scene's
 unit settings. The report lists each piece's size and flags pieces that
@@ -18,7 +18,7 @@ import numpy as np
 from bpy.props import BoolProperty, EnumProperty, StringProperty
 from bpy_extras.io_utils import ExportHelper
 
-from .units import bu_to_mm
+from ..core.units import bu_to_mm
 
 _CONTENT_TYPES = (
     '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -79,7 +79,7 @@ def write_stl(path, verts, tris):
     rec["n"] = n
     rec["v"] = v
     with open(path, "wb") as f:
-        f.write(b"Print Splitter binary STL, millimetres".ljust(80, b" "))
+        f.write(b"Dots Bench binary STL, millimetres".ljust(80, b" "))
         f.write(struct.pack("<I", len(tris)))
         f.write(rec.tobytes())
 
@@ -111,10 +111,10 @@ def _safe(name):
     return keep or "part"
 
 
-class PRINTSPLIT_OT_export(bpy.types.Operator, ExportHelper):
+class DOTSBENCH_OT_export(bpy.types.Operator, ExportHelper):
     """Export the selected pieces and pins for a slicer at true size in
     millimetres, whatever the scene's unit settings say"""
-    bl_idname = "print_splitter.export"
+    bl_idname = "dots_bench.export"
     bl_label = "Export for Printing"
     bl_options = {'REGISTER'}
 
@@ -178,12 +178,12 @@ class PRINTSPLIT_OT_export(bpy.types.Operator, ExportHelper):
             self.report({'ERROR'}, "Couldn't write the file: %s" % e)
             return {'CANCELLED'}
 
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         bed = sorted((s.bed_x, s.bed_y, s.bed_z))
         too_big = []
         for name, verts, _tris in parts:
             size = verts.max(0) - verts.min(0)
-            print("Print Splitter export: %s %.1f x %.1f x %.1f mm" % (name, *size))
+            print("Dot's Bench export: %s %.1f x %.1f x %.1f mm" % (name, *size))
             # Allow any orientation of the piece's box: compare sorted sizes.
             if any(a > b for a, b in zip(sorted(size), bed)):
                 too_big.append("%s (%.0f x %.0f x %.0f)" % (name, *size))
@@ -201,7 +201,7 @@ class PRINTSPLIT_OT_export(bpy.types.Operator, ExportHelper):
         return {'FINISHED'}
 
 
-classes = (PRINTSPLIT_OT_export,)
+classes = (DOTSBENCH_OT_export,)
 
 
 def register():

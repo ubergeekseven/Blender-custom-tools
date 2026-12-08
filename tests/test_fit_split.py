@@ -1,9 +1,9 @@
-"""Headless tests for the Print Splitter add-on.
+"""Headless tests for Dot's Bench: Scale & Fit and Split for Printing.
 
 Run with either
-    blender -b --factory-startup --python tests/test_print_splitter.py
+    blender -b --factory-startup --python tests/test_fit_split.py
 or, with the ``bpy`` module from PyPI installed,
-    python tests/test_print_splitter.py
+    python tests/test_fit_split.py
 """
 
 import math
@@ -16,17 +16,17 @@ import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import print_splitter  # noqa: E402
-from print_splitter import geometry as geo  # noqa: E402
+import dots_bench  # noqa: E402
+from dots_bench.core import geometry as geo  # noqa: E402
 
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     try:
-        print_splitter.unregister()
+        dots_bench.unregister()
     except Exception:
         pass
-    print_splitter.register()
+    dots_bench.register()
     return bpy.context
 
 
@@ -78,7 +78,7 @@ def close(a, b, tol):
 
 def setup_split(method):
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     obj = shell("Mask", 100.0, 88.0)
     ctx.view_layer.objects.active = obj
     obj.select_set(True)
@@ -87,7 +87,7 @@ def setup_split(method):
     s.pin_diameter = 5.0
     s.pin_length = 12.0
     s.pin_count = 4
-    assert bpy.ops.print_splitter.add_cut_plane(axis='Z') == {'FINISHED'}
+    assert bpy.ops.dots_bench.add_cut_plane(axis='Z') == {'FINISHED'}
     plane = s.cut_plane
     # Tilt the plane so the cut isn't axis aligned.
     plane.matrix_world = Matrix.Translation((0, 0, 10)) @ \
@@ -97,7 +97,7 @@ def setup_split(method):
 
 def test_auto_place_pins():
     ctx, s, obj, plane = setup_split('BOOLEAN')
-    assert bpy.ops.print_splitter.auto_place_pins() == {'FINISHED'}
+    assert bpy.ops.dots_bench.auto_place_pins() == {'FINISHED'}
     markers = [c for c in plane.children if c.get("ps_pin_marker")]
     assert len(markers) == 4, len(markers)
     frame = geo.PlaneFrame(plane.matrix_world)
@@ -116,15 +116,15 @@ def test_auto_place_pins():
 def test_too_thin_for_pins():
     ctx, s, obj, plane = setup_split('BOOLEAN')
     s.pin_diameter = 12.0
-    assert bpy.ops.print_splitter.auto_place_pins() == {'CANCELLED'}
+    assert bpy.ops.dots_bench.auto_place_pins() == {'CANCELLED'}
     assert not [c for c in plane.children if c.get("ps_pin_marker")]
 
 
 def _check_split(method):
     ctx, s, obj, plane = setup_split(method)
     vol_before = geo.mesh_volume(obj)
-    bpy.ops.print_splitter.auto_place_pins()
-    assert bpy.ops.print_splitter.split() == {'FINISHED'}
+    bpy.ops.dots_bench.auto_place_pins()
+    assert bpy.ops.dots_bench.split() == {'FINISHED'}
     a = bpy.data.objects["Mask_A"]
     b = bpy.data.objects["Mask_B"]
     assert obj.hide_get()
@@ -151,7 +151,7 @@ def _check_split(method):
         o.select_set(False)
     a.select_set(True)
     b.select_set(True)
-    assert bpy.ops.print_splitter.cut_face_down() == {'FINISHED'}
+    assert bpy.ops.dots_bench.cut_face_down() == {'FINISHED'}
     for part in (a, b):
         lo, _hi = world_z_range(part)
         close(lo, 0.0, 1e-4)
@@ -170,8 +170,8 @@ def test_split_bisect():
 
 def test_second_cut_on_other_piece():
     ctx, s, obj, plane = setup_split('BOOLEAN')
-    bpy.ops.print_splitter.auto_place_pins()
-    bpy.ops.print_splitter.split()
+    bpy.ops.dots_bench.auto_place_pins()
+    bpy.ops.dots_bench.split()
     b = bpy.data.objects["Mask_B"]
     vol_b = geo.mesh_volume(b)
     # Click piece B, add a new plane at another angle and cut it again.
@@ -179,13 +179,13 @@ def test_second_cut_on_other_piece():
         o.select_set(False)
     b.select_set(True)
     ctx.view_layer.objects.active = b
-    assert bpy.ops.print_splitter.add_cut_plane(axis='X') == {'FINISHED'}
+    assert bpy.ops.dots_bench.add_cut_plane(axis='X') == {'FINISHED'}
     assert s.target is b and s.cut_plane is not plane
     s.cut_plane.matrix_world = Matrix.Translation((20, 0, -30)) @ \
         Matrix.Rotation(math.radians(25), 4, 'Y') @ Matrix.Rotation(math.radians(90), 4, 'Y')
     s.pin_count = 2
-    assert bpy.ops.print_splitter.auto_place_pins() == {'FINISHED'}
-    assert bpy.ops.print_splitter.split() == {'FINISHED'}
+    assert bpy.ops.dots_bench.auto_place_pins() == {'FINISHED'}
+    assert bpy.ops.dots_bench.split() == {'FINISHED'}
     ba, bb = bpy.data.objects["Mask_B_A"], bpy.data.objects["Mask_B_B"]
     for part in (ba, bb):
         assert non_manifold_edges(part) == 0, part.name
@@ -200,9 +200,9 @@ def test_second_cut_on_other_piece():
 
 def test_size_guards():
     ctx, s, obj, plane = setup_split('BOOLEAN')
-    from print_splitter import sizing
+    from dots_bench.core import sizing
     assert sizing.size_status(obj) == 'UNCONFIRMED'
-    assert bpy.ops.print_splitter.confirm_size() == {'FINISHED'}
+    assert bpy.ops.dots_bench.confirm_size() == {'FINISHED'}
     assert sizing.size_status(obj) == 'OK'
     obj.scale = (1.1, 1.1, 1.1)
     bpy.context.view_layer.update()
@@ -211,8 +211,8 @@ def test_size_guards():
     bpy.context.view_layer.update()
     assert sizing.size_status(obj) == 'OK'
 
-    bpy.ops.print_splitter.auto_place_pins()
-    bpy.ops.print_splitter.split()
+    bpy.ops.dots_bench.auto_place_pins()
+    bpy.ops.dots_bench.split()
     a = bpy.data.objects["Mask_A"]
     pins = [o for o in bpy.data.objects if o.name.startswith("Mask_pin_")]
     # Pieces of a confirmed object are confirmed too; rotating doesn't count
@@ -221,7 +221,7 @@ def test_size_guards():
     for o in ctx.selected_objects:
         o.select_set(False)
     a.select_set(True)
-    bpy.ops.print_splitter.cut_face_down()
+    bpy.ops.dots_bench.cut_face_down()
     assert sizing.resized_after_cut(ctx.scene.objects) == []
 
     # "Select all, scale 80%": everything gets flagged, with the new sizes.
@@ -240,7 +240,7 @@ def test_size_guards():
     assert a in dict(sizing.resized_after_cut(ctx.scene.objects))
 
     centre_before = box_centre(a)
-    assert bpy.ops.print_splitter.restore_cut_size() == {'FINISHED'}
+    assert bpy.ops.dots_bench.restore_cut_size() == {'FINISHED'}
     assert sizing.resized_after_cut(ctx.scene.objects) == []
     centre_after = box_centre(a)
     assert (centre_after - centre_before).length < 1e-3
@@ -248,8 +248,8 @@ def test_size_guards():
 
 def _point_fit_scene(mask_matrix):
     ctx = reset()
-    s = ctx.scene.print_splitter
-    bpy.ops.print_splitter.add_head()
+    s = ctx.scene.dots_bench
+    bpy.ops.dots_bench.add_head()
     head = s.reference
     for child in list(head.children):  # these tests place their own points
         bpy.data.objects.remove(child)
@@ -264,7 +264,7 @@ def _add_pairs(ctx, head, mask, vert_ids, target='AUTO'):
     for i in vert_ids:
         for obj, role in ((mask, 'ITEM'), (head, 'REFERENCE')):
             ctx.scene.cursor.location = obj.matrix_world @ obj.data.vertices[i].co
-            assert bpy.ops.print_splitter.add_point(
+            assert bpy.ops.dots_bench.add_point(
                 target=role if target != 'AUTO' else 'AUTO') == {'FINISHED'}
 
 
@@ -276,10 +276,10 @@ def test_point_fit_align():
         @ Matrix.Rotation(math.radians(10), 4, 'X') @ Matrix.Scale(1.25, 4)
     ctx, s, head, mask = _point_fit_scene(m)
     _add_pairs(ctx, head, mask, SPOTS)  # far apart, so Nearest picks right
-    from print_splitter import landmarks
+    from dots_bench.fit import landmarks
     assert len(landmarks.points(mask)) == 4 and len(landmarks.points(head)) == 4
     s.point_fit = 'ALIGN'
-    assert bpy.ops.print_splitter.fit_to_points() == {'FINISHED'}
+    assert bpy.ops.dots_bench.fit_to_points() == {'FINISHED'}
     for i in (0, 777, 4000):
         a = mask.matrix_world @ mask.data.vertices[i].co
         b = head.matrix_world @ head.data.vertices[i].co
@@ -290,28 +290,28 @@ def test_point_fit_scale_only_and_move():
     m = Matrix.Translation((300, 0, 0)) @ Matrix.Scale(0.8, 4)
     ctx, s, head, mask = _point_fit_scene(m)
     _add_pairs(ctx, head, mask, SPOTS[:2], target='EXPLICIT')
-    from print_splitter import landmarks
+    from dots_bench.fit import landmarks
     mp, _hp = landmarks.pairs(mask, head)
     centre = Vector(mp.mean(0))
     s.point_fit = 'SCALE'
-    assert bpy.ops.print_splitter.fit_to_points() == {'FINISHED'}
+    assert bpy.ops.dots_bench.fit_to_points() == {'FINISHED'}
     close(mask.matrix_world.to_scale().x, 1.0, 1e-4)
     mp, hp = landmarks.pairs(mask, head)
     assert (Vector(mp.mean(0)) - centre).length < 1e-3  # stayed put
 
     mask.matrix_world = m
     s.point_fit = 'SCALE_MOVE'
-    assert bpy.ops.print_splitter.fit_to_points() == {'FINISHED'}
+    assert bpy.ops.dots_bench.fit_to_points() == {'FINISHED'}
     mp, hp = landmarks.pairs(mask, head)
     assert landmarks.rms_error(mp, hp) < 1e-3
 
     s.point_fit = 'ALIGN'  # needs 3 pairs
     try:
-        bpy.ops.print_splitter.fit_to_points()
+        bpy.ops.dots_bench.fit_to_points()
         raise AssertionError("should need 3 pairs")
     except RuntimeError as e:
         assert "at least 3" in str(e)
-    assert bpy.ops.print_splitter.clear_points() == {'FINISHED'}
+    assert bpy.ops.dots_bench.clear_points() == {'FINISHED'}
     assert not landmarks.points(mask) and not landmarks.points(head)
 
 
@@ -349,22 +349,22 @@ def _extent(points):
 
 def _export_head(tmpdir, units, system, scale_length):
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     s.units = units
     ctx.scene.unit_settings.system = system
     ctx.scene.unit_settings.scale_length = scale_length
-    bpy.ops.print_splitter.add_head()
+    bpy.ops.dots_bench.add_head()
     head = s.reference
     head.rotation_euler = (0.3, 0.0, 0.5)  # export uses the world placement
     ctx.view_layer.update()
-    from print_splitter.units import bu_to_mm
+    from dots_bench.core.units import bu_to_mm
     world = [head.matrix_world @ v.co for v in head.data.vertices]
     want = [d * bu_to_mm(ctx) for d in _extent(world)]
     path3 = os.path.join(tmpdir, "head.3mf")
-    assert bpy.ops.print_splitter.export(filepath=path3, file_format='3MF') == {'FINISHED'}
+    assert bpy.ops.dots_bench.export(filepath=path3, file_format='3MF') == {'FINISHED'}
     got3 = _extent(_read_3mf(path3)["Head"])
     paths = os.path.join(tmpdir, "head.stl")
-    assert bpy.ops.print_splitter.export(filepath=paths, file_format='STL') == {'FINISHED'}
+    assert bpy.ops.dots_bench.export(filepath=paths, file_format='STL') == {'FINISHED'}
     gots = _extent(_read_stl(paths))
     for a, b, c in zip(want, got3, gots):
         close(b, a, 1e-3)
@@ -390,8 +390,8 @@ def test_export_true_size_whatever_the_scene_units():
 def test_export_pieces_and_pins():
     import tempfile
     ctx, s, obj, plane = setup_split('BOOLEAN')
-    bpy.ops.print_splitter.auto_place_pins()
-    bpy.ops.print_splitter.split()
+    bpy.ops.dots_bench.auto_place_pins()
+    bpy.ops.dots_bench.split()
     # Selection includes things that must not be printed.
     plane.hide_set(False)
     plane.select_set(True)
@@ -400,12 +400,12 @@ def test_export_pieces_and_pins():
     marker.select_set(True)
     with tempfile.TemporaryDirectory() as d:
         path3 = os.path.join(d, "mask.3mf")
-        assert bpy.ops.print_splitter.export(filepath=path3, file_format='3MF') == {'FINISHED'}
+        assert bpy.ops.dots_bench.export(filepath=path3, file_format='3MF') == {'FINISHED'}
         objects = _read_3mf(path3)
         assert set(objects) == {"Mask_A", "Mask_B", "Mask_pin_01", "Mask_pin_02",
                                 "Mask_pin_03", "Mask_pin_04"}, set(objects)
         close(_extent(objects["Mask_pin_01"])[0], s.pin_length, 1e-3)
-        assert bpy.ops.print_splitter.export(filepath=os.path.join(d, "mask.stl"),
+        assert bpy.ops.dots_bench.export(filepath=os.path.join(d, "mask.stl"),
                                              file_format='STL') == {'FINISHED'}
         assert sorted(os.listdir(d)) == sorted(
             ["mask.3mf", "mask_Mask_A.stl", "mask_Mask_B.stl"]
@@ -413,7 +413,7 @@ def test_export_pieces_and_pins():
     for o in ctx.selected_objects:
         o.select_set(False)
     try:
-        bpy.ops.print_splitter.export(filepath="/nonexistent.3mf")
+        bpy.ops.dots_bench.export(filepath="/nonexistent.3mf")
         raise AssertionError("export with nothing selected should fail")
     except RuntimeError as e:
         assert "Select the pieces" in str(e)
@@ -438,49 +438,49 @@ def _cursor(p):
 
 def test_named_points_pair_by_name():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     ref = _cube("Ref", 100.0)
     item = _cube("Item", 80.0, (300, 0, 0))
     s.reference, s.item = ref, item
-    from print_splitter import landmarks
+    from dots_bench.fit import landmarks
     for name, p in (("Crown", (0, 0, 50)), ("Left eye", (-30, -50, 0)),
                     ("Right eye", (30, -50, 0))):
         _cursor(p)
-        assert bpy.ops.print_splitter.add_point(target='REFERENCE', name=name) == {'FINISHED'}
+        assert bpy.ops.dots_bench.add_point(target='REFERENCE', name=name) == {'FINISHED'}
     # Unnamed points on the item take the next reference name: mark in a
     # different order by naming one explicitly first.
     _cursor((300 + 24, -40, 0))
-    bpy.ops.print_splitter.add_point(target='ITEM', name="Right eye")
+    bpy.ops.dots_bench.add_point(target='ITEM', name="Right eye")
     _cursor((300, 0, 40))
-    bpy.ops.print_splitter.add_point(target='ITEM')
+    bpy.ops.dots_bench.add_point(target='ITEM')
     _cursor((300 - 24, -40, 0))
-    bpy.ops.print_splitter.add_point(target='ITEM')
+    bpy.ops.dots_bench.add_point(target='ITEM')
     assert landmarks.labels(item) == ["Right eye", "Crown", "Left eye"]
     assert landmarks.matched_labels(item, ref) == ["Crown", "Left eye", "Right eye"]
     ip, rp = landmarks.pairs(item, ref)
     close(landmarks.spread_ratio(ip, rp), 100.0 / 80.0, 1e-6)
     # Duplicate names are refused; hand-placed points are numbered.
     try:
-        bpy.ops.print_splitter.add_point(target='ITEM', name="Crown")
+        bpy.ops.dots_bench.add_point(target='ITEM', name="Crown")
         raise AssertionError("duplicate accepted")
     except RuntimeError:
         pass
-    bpy.ops.print_splitter.add_point(target='REFERENCE')
-    bpy.ops.print_splitter.add_point(target='REFERENCE')
+    bpy.ops.dots_bench.add_point(target='REFERENCE')
+    bpy.ops.dots_bench.add_point(target='REFERENCE')
     assert landmarks.labels(ref)[-2:] == ["Point 1", "Point 2"]
-    bpy.ops.print_splitter.remove_point(target='REFERENCE', name="Point 1")
-    bpy.ops.print_splitter.add_point(target='REFERENCE')
+    bpy.ops.dots_bench.remove_point(target='REFERENCE', name="Point 1")
+    bpy.ops.dots_bench.add_point(target='REFERENCE')
     assert sorted(landmarks.labels(ref)[-2:]) == ["Point 1", "Point 2"]
 
     s.point_fit = 'SCALE_MOVE'
-    assert bpy.ops.print_splitter.fit_to_points() == {'FINISHED'}
+    assert bpy.ops.dots_bench.fit_to_points() == {'FINISHED'}
     ip, rp = landmarks.pairs(item, ref)
     assert landmarks.rms_error(ip, rp) < 1e-3
 
 
 def test_point_at_edit_mode_selection():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     ref = _cube("Ref", 100.0)
     s.reference = ref
     ctx.view_layer.objects.active = ref
@@ -490,9 +490,9 @@ def test_point_at_edit_mode_selection():
     for v in bm.verts:
         v.select = v.co.z > 0  # top face: centre at (0, 0, 50)
     bmesh.update_edit_mesh(ref.data)
-    assert bpy.ops.print_splitter.add_point(target='AUTO', name="Top") == {'FINISHED'}
+    assert bpy.ops.dots_bench.add_point(target='AUTO', name="Top") == {'FINISHED'}
     bpy.ops.object.mode_set(mode='OBJECT')
-    from print_splitter import landmarks
+    from dots_bench.fit import landmarks
     p = landmarks.points(ref)[0].matrix_world.translation
     assert (p - Vector((0, 0, 50))).length < 1e-4, p
 
@@ -502,7 +502,7 @@ def test_stretch_per_axis():
     ctx, s, head, mask = _point_fit_scene(m)
     _add_pairs(ctx, head, mask, (1, 700, 2000, 3500, 4400, 5200))
     s.point_fit = 'AXES'
-    assert bpy.ops.print_splitter.fit_to_points() == {'FINISHED'}
+    assert bpy.ops.dots_bench.fit_to_points() == {'FINISHED'}
     sc = mask.matrix_world.to_scale()
     for got in sc:
         close(got, 1.0, 1e-3)
@@ -510,31 +510,31 @@ def test_stretch_per_axis():
 
 def test_known_distance_uniform_and_along():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     cube = _cube("Box", 20.0)
     ctx.view_layer.objects.active = cube
     cube.select_set(True)
     _cursor((-10, 0, 0))
-    assert bpy.ops.print_splitter.measure_point(which='A') == {'FINISHED'}
+    assert bpy.ops.dots_bench.measure_point(which='A') == {'FINISHED'}
     _cursor((10, 0, 0))
-    bpy.ops.print_splitter.measure_point(which='B')
-    from print_splitter import measure
+    bpy.ops.dots_bench.measure_point(which='B')
+    from dots_bench.fit import measure
     close(measure.measured(cube)[2], 20.0, 1e-6)
     s.known_distance = 50.0
     s.measure_mode = 'ALONG'
-    assert bpy.ops.print_splitter.scale_to_distance() == {'FINISHED'}
+    assert bpy.ops.dots_bench.scale_to_distance() == {'FINISHED'}
     ctx.view_layer.update()
     for got, want in zip(cube.dimensions, (50.0, 20.0, 20.0)):
         close(got, want, 1e-3)
     close(measure.measured(cube)[2], 50.0, 1e-4)
     # Re-measure across Y and scale evenly: the shape is kept.
     _cursor((0, -10, 0))
-    bpy.ops.print_splitter.measure_point(which='A')
+    bpy.ops.dots_bench.measure_point(which='A')
     _cursor((0, 10, 0))
-    bpy.ops.print_splitter.measure_point(which='B')
+    bpy.ops.dots_bench.measure_point(which='B')
     s.known_distance = 10.0
     s.measure_mode = 'UNIFORM'
-    bpy.ops.print_splitter.scale_to_distance()
+    bpy.ops.dots_bench.scale_to_distance()
     ctx.view_layer.update()
     for got, want in zip(cube.dimensions, (25.0, 10.0, 10.0)):
         close(got, want, 1e-3)
@@ -542,7 +542,7 @@ def test_known_distance_uniform_and_along():
 
 def test_scale_to_bed():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     a = _cube("A", 100.0)
     a.scale = (5.0, 1.0, 0.5)  # 500 x 100 x 50
     b = _cube("B", 10.0, (300, 0, 0))
@@ -551,8 +551,8 @@ def test_scale_to_bed():
         o.select_set(True)
     s.bed_fill = 90.0
     s.bed_allow_turn = False
-    assert bpy.ops.print_splitter.scale_to_bed() == {'FINISHED'}
-    from print_splitter import measure
+    assert bpy.ops.dots_bench.scale_to_bed() == {'FINISHED'}
+    from dots_bench.fit import measure
     lo, hi = measure._world_extent([a, b])
     close(float((hi - lo).max()), 256.0 * 0.9, 1e-3)
 
@@ -560,7 +560,7 @@ def test_scale_to_bed():
 def test_import_scan_units():
     import tempfile
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     with tempfile.TemporaryDirectory() as d:
         scan = _cube("Scan", 0.2)  # a 200 mm head scanned "in metres"
         part = _cube("Part", 150.0, (500, 0, 0))
@@ -575,16 +575,16 @@ def test_import_scan_units():
                 bpy.ops.wm.stl_export(filepath=os.path.join(d, name), export_selected_objects=True)
         bpy.data.objects.remove(scan)
         bpy.data.objects.remove(part)
-        assert bpy.ops.print_splitter.import_model(filepath=os.path.join(d, "scan.obj")) \
+        assert bpy.ops.dots_bench.import_model(filepath=os.path.join(d, "scan.obj")) \
             == {'FINISHED'}
         ctx.view_layer.update()
         assert s.reference is not None
         close(max(s.reference.dimensions), 200.0, 1e-3)
-        assert bpy.ops.print_splitter.import_model(filepath=os.path.join(d, "part.stl"),
+        assert bpy.ops.dots_bench.import_model(filepath=os.path.join(d, "part.stl"),
                                                    use_as='ITEM') == {'FINISHED'}
         ctx.view_layer.update()
         close(max(s.item.dimensions), 150.0, 1e-3)
-        assert bpy.ops.print_splitter.import_model(filepath=os.path.join(d, "part.stl"),
+        assert bpy.ops.dots_bench.import_model(filepath=os.path.join(d, "part.stl"),
                                                    file_units='IN', use_as='NONE') == {'FINISHED'}
         ctx.view_layer.update()
         newest = [o for o in ctx.selected_objects if o.type == 'MESH'][0]  # just imported
@@ -594,14 +594,14 @@ def test_import_scan_units():
 def test_reference_image_calibration():
     import tempfile
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     with tempfile.TemporaryDirectory() as d:
         img = bpy.data.images.new("photo", 400, 200)
         path = os.path.join(d, "photo.png")
         img.filepath_raw = path
         img.file_format = 'PNG'
         img.save()
-        assert bpy.ops.print_splitter.add_reference_image(filepath=path, facing='FRONT',
+        assert bpy.ops.dots_bench.add_reference_image(filepath=path, facing='FRONT',
                                                           width=100.0) == {'FINISHED'}
     plane = ctx.active_object
     ctx.view_layer.update()
@@ -612,11 +612,11 @@ def test_reference_image_calibration():
     close(max(zs) - min(zs), 50.0, 1e-4)
     # Something in the photo known to be 85.6 mm wide spans 40 % of it.
     _cursor((-20, 0, 0))
-    bpy.ops.print_splitter.measure_point(which='A')
+    bpy.ops.dots_bench.measure_point(which='A')
     _cursor((20, 0, 0))
-    bpy.ops.print_splitter.measure_point(which='B')
+    bpy.ops.dots_bench.measure_point(which='B')
     s.known_distance = 85.6
-    bpy.ops.print_splitter.scale_to_distance()
+    bpy.ops.dots_bench.scale_to_distance()
     ctx.view_layer.update()
     close(plane.dimensions.x, 214.0, 1e-3)
 
@@ -643,8 +643,9 @@ class _Layout:
 
 
 def _draw_panel(name, ctx):
-    from print_splitter import ui
-    panel = next(c for c in ui.classes if c.__name__ == name)
+    from dots_bench.fit import panels as fit_panels
+    from dots_bench.split import panels as split_panels
+    panel = next(c for c in fit_panels.classes + split_panels.classes if c.__name__ == name)
     holder = type("Holder", (), {})()
     holder.layout = _Layout()
     panel.draw(holder, ctx)
@@ -653,35 +654,35 @@ def _draw_panel(name, ctx):
 
 def test_panels_draw_for_every_flow():
     ctx = reset()
-    s = ctx.scene.print_splitter
-    bpy.ops.print_splitter.add_head()
+    s = ctx.scene.dots_bench
+    bpy.ops.dots_bench.add_head()
     s.item = _cube("Mask", 200.0)
     _cursor((0, 0, 112))
-    bpy.ops.print_splitter.add_point(target='ITEM')  # takes the head's first name
+    bpy.ops.dots_bench.add_point(target='ITEM')  # takes the head's first name
     s.show_calibrate = True
     seen = {}
     for flow in [i.identifier for i in s.bl_rna.properties["flow"].enum_items]:
         s.flow = flow
-        seen[flow] = _draw_panel("PRINTSPLIT_PT_fit", ctx)
-    ops = lambda log: {a for a, _t in log if a.startswith("print_splitter.")}
-    assert "print_splitter.fit_to_points" in ops(seen['HEAD'])
-    assert ("print_splitter.add_point", "Mark on Mask") in seen['HEAD']
-    assert "print_splitter.check_eyes" in ops(seen['HEAD'])
-    assert "print_splitter.add_body_part" in ops(seen['BODY'])
-    assert "print_splitter.add_library_item" in ops(seen['OBJECT'])
+        seen[flow] = _draw_panel("DOTSBENCH_PT_fit", ctx)
+    ops = lambda log: {a for a, _t in log if a.startswith("dots_bench.")}
+    assert "dots_bench.fit_to_points" in ops(seen['HEAD'])
+    assert ("dots_bench.add_point", "Mark on Mask") in seen['HEAD']
+    assert "dots_bench.check_eyes" in ops(seen['HEAD'])
+    assert "dots_bench.add_body_part" in ops(seen['BODY'])
+    assert "dots_bench.add_library_item" in ops(seen['OBJECT'])
     for part in [i.identifier for i in s.bl_rna.properties["body_part"].enum_items]:
         s.flow, s.body_part = 'BODY', part
-        _draw_panel("PRINTSPLIT_PT_fit", ctx)
-    assert "print_splitter.scale_to_distance" in ops(seen['DISTANCE'])
-    assert "print_splitter.scale_to_bed" in ops(seen['BED'])
+        _draw_panel("DOTSBENCH_PT_fit", ctx)
+    assert "dots_bench.scale_to_distance" in ops(seen['DISTANCE'])
+    assert "dots_bench.scale_to_bed" in ops(seen['BED'])
     for connector in ('PINS', 'MAGNETS', 'SCREWS'):
         s.connector = connector
-        for name in ("PRINTSPLIT_PT_split", "PRINTSPLIT_PT_pins", "PRINTSPLIT_PT_do_split",
-                     "PRINTSPLIT_PT_auto"):
+        for name in ("DOTSBENCH_PT_split", "DOTSBENCH_PT_pins", "DOTSBENCH_PT_do_split",
+                     "DOTSBENCH_PT_auto"):
             _draw_panel(name, ctx)
-    log = _draw_panel("PRINTSPLIT_PT_auto", ctx)
-    assert {"print_splitter.suggest_cuts", "print_splitter.split_all",
-            "print_splitter.hollow"} <= ops(log)
+    log = _draw_panel("DOTSBENCH_PT_auto", ctx)
+    assert {"dots_bench.suggest_cuts", "dots_bench.split_all",
+            "dots_bench.hollow"} <= ops(log)
 
 
 HEAD_POINTS = {"Crown", "Left eye", "Right eye", "Nose tip", "Chin", "Back of head",
@@ -690,11 +691,11 @@ HEAD_POINTS = {"Crown", "Left eye", "Right eye", "Nose tip", "Chin", "Back of he
 
 def test_head_v2_points_eyes_and_neck():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     s.head_ipd = 58.0
-    assert bpy.ops.print_splitter.add_head() == {'FINISHED'}
+    assert bpy.ops.dots_bench.add_head() == {'FINISHED'}
     head = s.reference
-    from print_splitter import landmarks
+    from dots_bench.fit import landmarks
     assert set(landmarks.labels(head)) == HEAD_POINTS
     pts = {landmarks.label(p): p.matrix_world.translation for p in landmarks.points(head)}
     close((pts["Left eye"] - pts["Right eye"]).length, 58.0, 0.05)
@@ -706,27 +707,27 @@ def test_head_v2_points_eyes_and_neck():
     assert {"Left eyeball", "Right eyeball", "Neck"} <= names
     assert non_manifold_edges(head) == 0
     # Clear Points keeps a reference's own points.
-    bpy.ops.print_splitter.clear_points()
+    bpy.ops.dots_bench.clear_points()
     assert set(landmarks.labels(head)) == HEAD_POINTS
 
 
 def test_hat_size():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     ratio = s.head_length / s.head_width
     s.hat_system, s.hat_size = 'US', 7.25
-    assert bpy.ops.print_splitter.head_from_hat_size() == {'FINISHED'}
-    from print_splitter import head as head_mod
+    assert bpy.ops.dots_bench.head_from_hat_size() == {'FINISHED'}
+    from dots_bench.fit import head as head_mod
     close(head_mod.head_circumference(s.head_width, s.head_length), 7.25 * math.pi * 25.4, 0.01)
     close(s.head_length / s.head_width, ratio, 1e-6)
     s.hat_system, s.hat_size = 'EU', 56
-    bpy.ops.print_splitter.head_from_hat_size()
+    bpy.ops.dots_bench.head_from_hat_size()
     close(head_mod.head_circumference(s.head_width, s.head_length), 560.0, 0.01)
 
 
 def _helmet(ctx, head, holes):
     """Hollow ball round the head, with eye holes at the head's pupils."""
-    from print_splitter import landmarks
+    from dots_bench.fit import landmarks
     helmet = shell("Helmet", 160.0, 150.0)
     if holes:
         pts = {landmarks.label(p): p.matrix_world.translation for p in landmarks.points(head)}
@@ -747,10 +748,10 @@ def _helmet(ctx, head, holes):
 
 def test_eye_check():
     ctx = reset()
-    s = ctx.scene.print_splitter
-    bpy.ops.print_splitter.add_head()
+    s = ctx.scene.dots_bench
+    bpy.ops.dots_bench.add_head()
     head = s.reference
-    from print_splitter import eyes
+    from dots_bench.fit import eyes
     s.item = _helmet(ctx, head, holes=False)
     view = eyes.eye_view(ctx, head, s.item)
     assert not view["Left"]["ahead"] and view["Left"]["out"] == 0
@@ -769,45 +770,45 @@ def test_eye_check():
     # Mark the left hole's centre 5 mm outward of where it really is.
     pupil = view["Left"]["pupil"]
     _cursor((pupil.x + 5.0, -150.0, pupil.z))
-    bpy.ops.print_splitter.add_point(target='ITEM', name="Left eye")
+    bpy.ops.dots_bench.add_point(target='ITEM', name="Left eye")
     view = eyes.eye_view(ctx, head, s.item)
     ox, oy = view["Left"]["offset"]
     close(ox, 5.0, 1e-3)
     close(oy, 0.0, 1e-3)
-    assert bpy.ops.print_splitter.check_eyes() == {'FINISHED'}
+    assert bpy.ops.dots_bench.check_eyes() == {'FINISHED'}
     assert any(o.get("ps_sight_lines") for o in bpy.data.objects)
 
 
 def test_body_parts():
     ctx = reset()
-    s = ctx.scene.print_splitter
-    from print_splitter import landmarks
+    s = ctx.scene.dots_bench
+    from dots_bench.fit import landmarks
     for part in [i.identifier for i in s.bl_rna.properties["body_part"].enum_items]:
         s.body_part = part
-        assert bpy.ops.print_splitter.add_body_part() == {'FINISHED'}, part
+        assert bpy.ops.dots_bench.add_body_part() == {'FINISHED'}, part
         obj = s.reference
         assert non_manifold_edges(obj) == 0, part
         assert geo.mesh_volume(obj) > 0.0, part
         assert len(landmarks.points(obj)) >= 2, part
     # Ring size: US 7 is 17.32 mm inside.
     s.body_part, s.ring_system, s.ring_size = 'FINGER', 'US', 7.0
-    bpy.ops.print_splitter.add_body_part()
+    bpy.ops.dots_bench.add_body_part()
     ctx.view_layer.update()
     close(s.reference.dimensions.x, 17.32, 0.01)
     s.glove_size = 9.0
-    bpy.ops.print_splitter.hand_from_glove_size()
+    bpy.ops.dots_bench.hand_from_glove_size()
     close(s.hand_breadth, 9.0 * 25.4 / 2.5, 1e-4)
     s.body_part, s.figure_height = 'FIGURE', 1600.0
-    bpy.ops.print_splitter.add_body_part()
+    bpy.ops.dots_bench.add_body_part()
     ctx.view_layer.update()
     close(s.reference.dimensions.z, 1600.0, 0.5)
 
 
 def test_library_card_calibrates_a_photo():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     s.library_item = 'CARD'
-    assert bpy.ops.print_splitter.add_library_item() == {'FINISHED'}
+    assert bpy.ops.dots_bench.add_library_item() == {'FINISHED'}
     card = s.reference
     ctx.view_layer.update()
     close(card.dimensions.x, 85.60, 1e-3)
@@ -821,22 +822,22 @@ def test_library_card_calibrates_a_photo():
     for name, (x, y) in (("Corner 1", (-42.8, 26.99)), ("Corner 2", (42.8, 26.99)),
                          ("Corner 3", (42.8, -26.99)), ("Corner 4", (-42.8, -26.99))):
         _cursor((500 + 10 + x * k, 20 + y * k, 0))
-        bpy.ops.print_splitter.add_point(target='ITEM', name=name)
+        bpy.ops.dots_bench.add_point(target='ITEM', name=name)
     s.point_fit = 'ALIGN'
-    assert bpy.ops.print_splitter.fit_to_points() == {'FINISHED'}
+    assert bpy.ops.dots_bench.fit_to_points() == {'FINISHED'}
     close(photo.matrix_world.to_scale().x, 200.0 / k, 0.01)
-    from print_splitter import landmarks
+    from dots_bench.fit import landmarks
     ip, rp = landmarks.pairs(photo, card)
     assert landmarks.rms_error(ip, rp) < 1e-3
 
 
 def test_every_library_object():
     ctx = reset()
-    s = ctx.scene.print_splitter
-    from print_splitter import library
+    s = ctx.scene.dots_bench
+    from dots_bench.fit import library
     for key in library.CATALOGUE:
         s.library_item = key
-        assert bpy.ops.print_splitter.add_library_item() == {'FINISHED'}, key
+        assert bpy.ops.dots_bench.add_library_item() == {'FINISHED'}, key
         assert non_manifold_edges(s.reference) == 0, key
 
 
@@ -852,10 +853,10 @@ def test_magnet_pockets():
     s.connector = 'MAGNETS'
     s.magnet_diameter, s.magnet_thickness = 6.0, 3.0
     vol = geo.mesh_volume(obj)
-    bpy.ops.print_splitter.auto_place_pins()
+    bpy.ops.dots_bench.auto_place_pins()
     n = len([c for c in plane.children if c.get("ps_pin_marker")])
     assert n >= 3
-    assert bpy.ops.print_splitter.split() == {'FINISHED'}
+    assert bpy.ops.dots_bench.split() == {'FINISHED'}
     a, b = bpy.data.objects["Mask_A"], bpy.data.objects["Mask_B"]
     r, depth = (6.0 + s.magnet_clearance) / 2, 3.0 + s.magnet_depth_extra
     pocket = math.pi * r * r * depth
@@ -867,21 +868,21 @@ def test_magnet_pockets():
 
 def test_screws_with_inserts():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     blk = _block("Block", 60.0, 60.0, 100.0)  # z from -50 to 50
     s.target = blk
     ctx.view_layer.objects.active = blk
     blk.select_set(True)
-    bpy.ops.print_splitter.add_cut_plane(axis='Z')
+    bpy.ops.dots_bench.add_cut_plane(axis='Z')
     s.cut_plane.location = (0, 0, 0)
     s.connector = 'SCREWS'
     s.screw_size, s.screw_anchor = 'M3', 'INSERT'
     assert abs(s.screw_anchor_d - 4.0) < 1e-6 and abs(s.screw_clearance - 3.4) < 1e-6
     ctx.scene.cursor.location = (0, 0, 0)
-    bpy.ops.print_splitter.add_pin()
+    bpy.ops.dots_bench.add_pin()
     vol = geo.mesh_volume(blk)
     try:
-        bpy.ops.print_splitter.split()
+        bpy.ops.dots_bench.split()
     except RuntimeError:
         pass
     a, b = bpy.data.objects["Block_A"], bpy.data.objects["Block_B"]
@@ -895,8 +896,8 @@ def test_screws_with_inserts():
     close(geo.mesh_volume(b), want_b, 1.0)
     for part in (a, b):
         assert non_manifold_edges(part) == 0
-    from print_splitter import connectors
-    from print_splitter import geometry
+    from dots_bench.split import connectors
+    from dots_bench.core import geometry
     frame = geometry.PlaneFrame(Matrix.Identity(4))
     bm = geometry.world_bmesh(ctx, blk)
     from mathutils.bvhtree import BVHTree
@@ -907,7 +908,7 @@ def test_screws_with_inserts():
 
 def test_suggest_cuts_and_split_all():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     bar = _block("Bar", 600.0, 100.0, 100.0)
     s.target = bar
     ctx.view_layer.objects.active = bar
@@ -915,11 +916,11 @@ def test_suggest_cuts_and_split_all():
     vol = geo.mesh_volume(bar)
     s.pin_count = 2
     s.pin_diameter, s.pin_length = 5.0, 12.0
-    assert bpy.ops.print_splitter.suggest_cuts() == {'FINISHED'}
-    from print_splitter import autosplit
+    assert bpy.ops.dots_bench.suggest_cuts() == {'FINISHED'}
+    from dots_bench.split import autosplit
     planes = autosplit.cut_planes(ctx.scene)
     assert len(planes) == 2, len(planes)  # 600 mm on a 256 mm bed: 3 pieces
-    assert bpy.ops.print_splitter.split_all() == {'FINISHED'}
+    assert bpy.ops.dots_bench.split_all() == {'FINISHED'}
     pieces = [o for o in bpy.data.objects if o.name.startswith("Bar_part_")]
     pins = [o for o in bpy.data.objects if o.name.startswith("Bar_pin_")]
     assert len(pieces) == 3 and len(pins) == 4, ([p.name for p in pieces], len(pins))
@@ -935,7 +936,7 @@ def test_suggest_cuts_and_split_all():
 
 
 def test_grid_for_bed():
-    from print_splitter import autosplit
+    from dots_bench.split import autosplit
     assert autosplit.grid_for_bed((200, 200, 200), (256, 256, 256)) == (1, 1, 1)
     assert sorted(autosplit.grid_for_bed((400, 400, 100), (256, 256, 256))) == [1, 2, 2]
     # A long thin piece fits lying diagonally? No: boxes only turn by 90 degrees.
@@ -944,11 +945,11 @@ def test_grid_for_bed():
 
 def test_hollow():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     bpy.ops.mesh.primitive_uv_sphere_add(radius=50.0, segments=96, ring_count=48)
     ball = ctx.active_object
     s.hollow_wall, s.hollow_drain = 2.0, 0.0
-    assert bpy.ops.print_splitter.hollow() == {'FINISHED'}
+    assert bpy.ops.dots_bench.hollow() == {'FINISHED'}
     want = 4.0 / 3.0 * math.pi * (50.0 ** 3 - 48.0 ** 3)
     close(geo.mesh_volume(ball), want, want * 0.01)
     assert non_manifold_edges(ball) == 0
@@ -956,7 +957,7 @@ def test_hollow():
                                          location=(200, 0, 0))
     ball2 = ctx.active_object
     s.hollow_drain = 5.0
-    bpy.ops.print_splitter.hollow()
+    bpy.ops.dots_bench.hollow()
     assert geo.mesh_volume(ball2) < geo.mesh_volume(ball)
     assert non_manifold_edges(ball2) == 0
 
@@ -965,7 +966,7 @@ def test_plane_misses():
     ctx, s, obj, plane = setup_split('BOOLEAN')
     plane.location = (0, 0, 500)
     try:
-        bpy.ops.print_splitter.split()
+        bpy.ops.dots_bench.split()
         raise AssertionError("split should fail")
     except RuntimeError as e:
         assert "doesn't cross" in str(e)
@@ -976,17 +977,17 @@ def test_pin_breakout_warning_still_splits():
     ctx, s, obj, plane = setup_split('BOOLEAN')
     plane.matrix_world = Matrix.Identity(4)
     bpy.context.scene.cursor.location = (0, 0, 0)  # centre of the hollow: no material
-    bpy.ops.print_splitter.add_pin()
-    assert bpy.ops.print_splitter.split() == {'FINISHED'}
+    bpy.ops.dots_bench.add_pin()
+    assert bpy.ops.dots_bench.split() == {'FINISHED'}
 
 
 def test_scene_units():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     s.units = 'SCENE'
     ctx.scene.unit_settings.system = 'METRIC'
     ctx.scene.unit_settings.scale_length = 1.0
-    from print_splitter.units import mm_to_bu
+    from dots_bench.core.units import mm_to_bu
     close(mm_to_bu(ctx), 0.001, 1e-12)
     ctx.scene.unit_settings.scale_length = 0.001
     close(mm_to_bu(ctx), 1.0, 1e-6)
@@ -994,9 +995,9 @@ def test_scene_units():
 
 def test_head_dimensions():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     s.head_width, s.head_length, s.head_height = 140.0, 180.0, 210.0
-    assert bpy.ops.print_splitter.add_head() == {'FINISHED'}
+    assert bpy.ops.dots_bench.add_head() == {'FINISHED'}
     head = s.reference
     assert non_manifold_edges(head) == 0
     d = head.dimensions
@@ -1011,11 +1012,11 @@ def test_head_dimensions():
 
 def test_scale_to_measurements():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     bpy.ops.mesh.primitive_uv_sphere_add(radius=1.0)
     obj = ctx.active_object
     s.head_width, s.head_length, s.head_height = 150.0, 190.0, 225.0
-    assert bpy.ops.print_splitter.scale_to_measurements(mode='ALL') == {'FINISHED'}
+    assert bpy.ops.dots_bench.scale_to_measurements(mode='ALL') == {'FINISHED'}
     bpy.context.view_layer.update()
     for got, want in zip(obj.dimensions, (150.0, 190.0, 225.0)):
         close(got, want, 0.01)
@@ -1023,22 +1024,22 @@ def test_scale_to_measurements():
 
 def test_fit_and_scale_mask():
     ctx = reset()
-    s = ctx.scene.print_splitter
+    s = ctx.scene.dots_bench
     s.head_width, s.head_length, s.head_height = 150.0, 190.0, 225.0
-    bpy.ops.print_splitter.add_head()
+    bpy.ops.dots_bench.add_head()
     head = s.reference
     mask = shell("Mask", 115.0, 105.0)  # inner Ø210: too small for this head
     s.item = mask
     s.min_clearance = 3.0
     s.fit_range = 60.0
-    assert bpy.ops.print_splitter.check_fit() == {'FINISHED'}
+    assert bpy.ops.dots_bench.check_fit() == {'FINISHED'}
     attr = head.data.color_attributes.get("Fit Check")
     assert attr is not None
     reds = sum(1 for c in attr.data if c.color[0] > 0.9 and c.color[1] < 0.2)
     assert reds > 0
 
-    assert bpy.ops.print_splitter.scale_mask_to_fit() == {'FINISHED'}
-    from print_splitter.ops_fit import FitChecker
+    assert bpy.ops.dots_bench.scale_mask_to_fit() == {'FINISHED'}
+    from dots_bench.fit.ops_fit import FitChecker
     classes, dists, overlap, gap = FitChecker(ctx, head, mask).measure(60.0)
     assert 'HIT' not in classes
     assert 3.0 <= gap < 3.3, gap
@@ -1046,15 +1047,15 @@ def test_fit_and_scale_mask():
     assert k > 1.0
 
     # A loose mask shrinks back down to the same snug size.
-    from print_splitter.ops_fit import _world_bbox_center, scale_about
+    from dots_bench.fit.ops_fit import _world_bbox_center, scale_about
     scale_about(mask, _world_bbox_center(head), (1.3, 1.3, 1.3))
-    assert bpy.ops.print_splitter.scale_mask_to_fit() == {'FINISHED'}
+    assert bpy.ops.dots_bench.scale_mask_to_fit() == {'FINISHED'}
     close(mask.matrix_world.to_scale().x, k, 0.01)
 
 
 def test_hole_preview_follows_settings():
     ctx, s, obj, plane = setup_split('BOOLEAN')
-    bpy.ops.print_splitter.auto_place_pins()
+    bpy.ops.dots_bench.auto_place_pins()
     marker = [c for c in plane.children if c.get("ps_pin_marker")][0]
     s.pin_diameter = 3.0
     xs = [v.co.x for v in marker.data.vertices]

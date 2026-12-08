@@ -9,9 +9,9 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 from . import connectors
-from . import geometry as geo
-from . import sizing
-from .units import mm_to_bu
+from ..core import geometry as geo
+from ..core import sizing
+from ..core.units import mm_to_bu
 
 PREVIEW_MESH = "PS Hole Preview"
 MARKER_KEY = "ps_pin_marker"
@@ -24,7 +24,7 @@ CUT_PLANE_KEY = "ps_cut_plane"  # order the plane was added in
 # --------------------------------------------------------------------------
 
 def get_target(context):
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     obj = s.target or context.active_object
     if obj is not None and obj.type == 'MESH' and obj is not s.cut_plane \
             and not obj.get(MARKER_KEY) and not obj.get(CUT_PLANE_KEY):
@@ -45,7 +45,7 @@ def hole_dims(context):
 
 def _preview_mesh(context):
     radius, depth = hole_dims(context)
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     new = geo.cylinder_mesh(PREVIEW_MESH, max(radius, 1e-6), max(depth, 1e-6),
                             min(s.hole_segments, 32))
     old = bpy.data.meshes.get(PREVIEW_MESH)
@@ -142,10 +142,10 @@ def make_cut_plane(context, near, center, rot, size):
 # Operators
 # --------------------------------------------------------------------------
 
-class PRINTSPLIT_OT_add_cut_plane(bpy.types.Operator):
+class DOTSBENCH_OT_add_cut_plane(bpy.types.Operator):
     """Add a cut plane through the middle of the object. Move and rotate it
     freely; its blue Z axis points to part A"""
-    bl_idname = "print_splitter.add_cut_plane"
+    bl_idname = "dots_bench.add_cut_plane"
     bl_label = "Add Cut Plane"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -157,7 +157,7 @@ class PRINTSPLIT_OT_add_cut_plane(bpy.types.Operator):
         default='Z')
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         # A selected mesh wins over the remembered target, so after a split you
         # can click the piece you want to cut next and add a plane for it.
         active = context.active_object
@@ -184,15 +184,15 @@ class PRINTSPLIT_OT_add_cut_plane(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_auto_place_pins(bpy.types.Operator):
+class DOTSBENCH_OT_auto_place_pins(bpy.types.Operator):
     """Find spots on the cut with enough material for the pin holes and put a
     hole marker on each. Drag markers around afterwards if you like"""
-    bl_idname = "print_splitter.auto_place_pins"
+    bl_idname = "dots_bench.auto_place_pins"
     bl_label = "Auto Place Pins"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         target, plane = get_target(context), s.cut_plane
         if target is None or plane is None:
             self.report({'ERROR'}, "Pick the object to split and a cut plane first")
@@ -226,15 +226,15 @@ class PRINTSPLIT_OT_auto_place_pins(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_add_pin(bpy.types.Operator):
+class DOTSBENCH_OT_add_pin(bpy.types.Operator):
     """Add a pin hole marker on the cut plane at the 3D cursor (projected onto
     the plane). Move it with G; it stays on the plane when you split"""
-    bl_idname = "print_splitter.add_pin"
+    bl_idname = "dots_bench.add_pin"
     bl_label = "Add Pin at Cursor"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        plane = context.scene.print_splitter.cut_plane
+        plane = context.scene.dots_bench.cut_plane
         if plane is None:
             self.report({'ERROR'}, "Add or pick a cut plane first")
             return {'CANCELLED'}
@@ -243,22 +243,22 @@ class PRINTSPLIT_OT_add_pin(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_clear_pins(bpy.types.Operator):
+class DOTSBENCH_OT_clear_pins(bpy.types.Operator):
     """Remove all pin hole markers from the cut plane"""
-    bl_idname = "print_splitter.clear_pins"
+    bl_idname = "dots_bench.clear_pins"
     bl_label = "Clear Pins"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        for m in pin_markers(context.scene.print_splitter.cut_plane):
+        for m in pin_markers(context.scene.dots_bench.cut_plane):
             _remove_object(m)
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_split(bpy.types.Operator):
+class DOTSBENCH_OT_split(bpy.types.Operator):
     """Split the object with the cut plane, fill both cut faces flat and cut
     pin holes at the markers. The original is hidden, not deleted"""
-    bl_idname = "print_splitter.split"
+    bl_idname = "dots_bench.split"
     bl_label = "Split"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -276,7 +276,7 @@ class PRINTSPLIT_OT_split(bpy.types.Operator):
             return context.window_manager.invoke_confirm(self, event)
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         target, plane = get_target(context), s.cut_plane
         if target is None:
             self.report({'ERROR'}, "Pick a mesh object to split")
@@ -337,7 +337,7 @@ def split_object(context, target, frame, centers):
     """Cut ``target`` with the plane ``frame`` into two capped pieces with
     connectors at ``centers`` (world points on the plane). The original is
     left untouched. Raises SplitError when the cut can't be made."""
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     mm = mm_to_bu(context)
     radius, depth = hole_dims(context)
 
@@ -395,7 +395,7 @@ def split_object(context, target, frame, centers):
 
 
 def _make_parts(context, target, frame, size, eps, world_bm, tmp, temp_objects):
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     depsgraph = context.evaluated_depsgraph_get()
     parts = []
     for suffix, keep_positive in (("A", True), ("B", False)):
@@ -434,7 +434,7 @@ def _make_parts(context, target, frame, size, eps, world_bm, tmp, temp_objects):
 
 
 def _make_pins(context, target, frame, centers, parts):
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     mm = mm_to_bu(context)
     length = s.pin_length * mm
     diameter = s.pin_diameter * mm
@@ -466,10 +466,10 @@ def _make_pins(context, target, frame, centers, parts):
     return pins
 
 
-class PRINTSPLIT_OT_cut_face_down(bpy.types.Operator):
+class DOTSBENCH_OT_cut_face_down(bpy.types.Operator):
     """Turn each selected split part so its cut face lies flat on the print
     bed (Z = 0)"""
-    bl_idname = "print_splitter.cut_face_down"
+    bl_idname = "dots_bench.cut_face_down"
     bl_label = "Cut Face Down"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -497,12 +497,12 @@ class PRINTSPLIT_OT_cut_face_down(bpy.types.Operator):
 
 
 classes = (
-    PRINTSPLIT_OT_add_cut_plane,
-    PRINTSPLIT_OT_auto_place_pins,
-    PRINTSPLIT_OT_add_pin,
-    PRINTSPLIT_OT_clear_pins,
-    PRINTSPLIT_OT_split,
-    PRINTSPLIT_OT_cut_face_down,
+    DOTSBENCH_OT_add_cut_plane,
+    DOTSBENCH_OT_auto_place_pins,
+    DOTSBENCH_OT_add_pin,
+    DOTSBENCH_OT_clear_pins,
+    DOTSBENCH_OT_split,
+    DOTSBENCH_OT_cut_face_down,
 )
 
 

@@ -2,7 +2,7 @@ import bpy
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty,
                        PointerProperty)
 
-from . import library
+from .fit import library
 
 
 def _is_mesh(_self, obj):
@@ -11,12 +11,12 @@ def _is_mesh(_self, obj):
 
 def _update_previews(self, context):
     # Imported lazily: ops_split imports this module.
-    from . import ops_split
+    from .split import ops_split
     ops_split.refresh_hole_previews(context)
 
 
 def _update_screw(self, context):
-    from . import connectors
+    from .split import connectors
     connectors.apply_screw_defaults(self)
     _update_previews(self, context)
 
@@ -317,10 +317,10 @@ classes = (PrintSplitterSettings,)
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
-    bpy.types.Scene.print_splitter = PointerProperty(type=PrintSplitterSettings)
+    bpy.types.Scene.dots_bench = PointerProperty(type=PrintSplitterSettings)
 
 
 def unregister():
-    del bpy.types.Scene.print_splitter
+    del bpy.types.Scene.dots_bench
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

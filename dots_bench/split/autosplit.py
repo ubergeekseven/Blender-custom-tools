@@ -7,10 +7,10 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from . import geometry as geo
+from ..core import geometry as geo
 from .ops_split import (CUT_PLANE_KEY, SplitError, _remove_object, get_target,
                         hole_dims, make_cut_plane, pin_markers, split_object)
-from .units import bu_to_mm, mm_to_bu
+from ..core.units import bu_to_mm, mm_to_bu
 
 AUTO_KEY = "ps_auto_cut"
 MAX_PER_AXIS = 8
@@ -49,15 +49,15 @@ def cut_planes(scene):
     return sorted(planes, key=lambda o: o.get(CUT_PLANE_KEY, 0))
 
 
-class PRINTSPLIT_OT_suggest_cuts(bpy.types.Operator):
+class DOTSBENCH_OT_suggest_cuts(bpy.types.Operator):
     """Add the fewest evenly spaced cut planes that make every piece fit the
     print bed. Move or turn them as you like, then Split at All Planes"""
-    bl_idname = "print_splitter.suggest_cuts"
+    bl_idname = "dots_bench.suggest_cuts"
     bl_label = "Suggest Cuts to Fit Bed"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         target = get_target(context)
         if target is None:
             self.report({'ERROR'}, "Pick a mesh object to split")
@@ -97,7 +97,7 @@ class PRINTSPLIT_OT_suggest_cuts(bpy.types.Operator):
 def _centers_for(context, piece, frame, plane):
     """Connector positions for this piece on this plane: the plane's markers
     that fall inside the piece's cut, or automatic ones."""
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     if not s.use_pins:
         return []
     bm = geo.world_bmesh(context, piece)
@@ -122,16 +122,16 @@ def _centers_for(context, piece, frame, plane):
         bm.free()
 
 
-class PRINTSPLIT_OT_split_all(bpy.types.Operator):
+class DOTSBENCH_OT_split_all(bpy.types.Operator):
     """Split the object at every visible cut plane, in the order they were
     added, cutting each piece a plane crosses and joining them with the
     chosen connectors"""
-    bl_idname = "print_splitter.split_all"
+    bl_idname = "dots_bench.split_all"
     bl_label = "Split at All Planes"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         target = get_target(context)
         if target is None:
             self.report({'ERROR'}, "Pick a mesh object to split")
@@ -204,7 +204,7 @@ class PRINTSPLIT_OT_split_all(bpy.types.Operator):
 
 def _lay_out_pins(context, pins, pieces):
     """Line the pins up beside all the pieces."""
-    if not pins or context.scene.print_splitter.pin_layout != 'FLAT':
+    if not pins or context.scene.dots_bench.pin_layout != 'FLAT':
         return
     lo = np.full(3, np.inf)
     hi = np.full(3, -np.inf)
@@ -212,23 +212,23 @@ def _lay_out_pins(context, pins, pieces):
         a, b = _world_extent(p)
         lo, hi = np.minimum(lo, a), np.maximum(hi, b)
     mm = mm_to_bu(context)
-    gap = max(context.scene.print_splitter.pin_diameter * 2.0 * mm, 5.0 * mm)
+    gap = max(context.scene.dots_bench.pin_diameter * 2.0 * mm, 5.0 * mm)
     for i, pin in enumerate(pins):
         plo, _phi = _world_extent(pin)
         shift = Vector((hi[0] + gap - plo[0], lo[1] + i * gap - plo[1], lo[2] - plo[2]))
         pin.matrix_world = Matrix.Translation(shift) @ pin.matrix_world
 
 
-class PRINTSPLIT_OT_hollow(bpy.types.Operator):
+class DOTSBENCH_OT_hollow(bpy.types.Operator):
     """Make the object a shell with the set wall thickness, optionally with a
     drain hole through its lowest point. Hollow after splitting so the
     connector holes keep a wall round them"""
-    bl_idname = "print_splitter.hollow"
+    bl_idname = "dots_bench.hollow"
     bl_label = "Hollow"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         obj = get_target(context)
         if obj is None:
             self.report({'ERROR'}, "Pick a mesh object to hollow")
@@ -276,7 +276,7 @@ class PRINTSPLIT_OT_hollow(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (PRINTSPLIT_OT_suggest_cuts, PRINTSPLIT_OT_split_all, PRINTSPLIT_OT_hollow)
+classes = (DOTSBENCH_OT_suggest_cuts, DOTSBENCH_OT_split_all, DOTSBENCH_OT_hollow)
 
 
 def register():

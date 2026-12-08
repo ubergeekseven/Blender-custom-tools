@@ -4,7 +4,7 @@ import bpy
 
 from . import body, library
 from .ops_fit import make_reference
-from .units import mm_to_bu
+from ..core.units import mm_to_bu
 
 # What the reference and the item are called for each body part.
 BODY_ROLES = {
@@ -36,15 +36,15 @@ def build_body_part(s, mm):
     return body.figure(s.figure_height * mm)
 
 
-class PRINTSPLIT_OT_add_body_part(bpy.types.Operator):
+class DOTSBENCH_OT_add_body_part(bpy.types.Operator):
     """Add the chosen body part sized to the measurements, at the 3D cursor,
     with named points ready to match"""
-    bl_idname = "print_splitter.add_body_part"
+    bl_idname = "dots_bench.add_body_part"
     bl_label = "Add Body Part"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         if s.body_part == 'FINGER':
             d = body.ring_size_to_diameter(s.ring_system, s.ring_size)
             if d <= 1.0:
@@ -58,38 +58,38 @@ class PRINTSPLIT_OT_add_body_part(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_hand_from_glove_size(bpy.types.Operator):
+class DOTSBENCH_OT_hand_from_glove_size(bpy.types.Operator):
     """Set the hand width from a glove size (circumference round the knuckles
     in inches)"""
-    bl_idname = "print_splitter.hand_from_glove_size"
+    bl_idname = "dots_bench.hand_from_glove_size"
     bl_label = "Use Glove Size"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         # Round the knuckles is about 2.5 times the width across them.
         s.hand_breadth = s.glove_size * 25.4 / 2.5
         self.report({'INFO'}, "Hand width %.1f mm" % s.hand_breadth)
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_add_library_item(bpy.types.Operator):
+class DOTSBENCH_OT_add_library_item(bpy.types.Operator):
     """Add the chosen real-world object at its real size, at the 3D cursor,
     with named points (corners, ends, holes) ready to match"""
-    bl_idname = "print_splitter.add_library_item"
+    bl_idname = "dots_bench.add_library_item"
     bl_label = "Add Object"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         bm, points = library.build(s.library_item, mm_to_bu(context))
         name = library.CATALOGUE[s.library_item][0]
         make_reference(context, name, bm, points, smooth=False)
         return {'FINISHED'}
 
 
-classes = (PRINTSPLIT_OT_add_body_part, PRINTSPLIT_OT_hand_from_glove_size,
-           PRINTSPLIT_OT_add_library_item)
+classes = (DOTSBENCH_OT_add_body_part, DOTSBENCH_OT_hand_from_glove_size,
+           DOTSBENCH_OT_add_library_item)
 
 
 def register():

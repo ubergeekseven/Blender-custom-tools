@@ -2,7 +2,7 @@ name: Release
 
 # Publish a release on GitHub (tag like v0.1.0) and this attaches the
 # installable zip to it. The tag must match the version in
-# print_splitter/blender_manifest.toml.
+# dots_bench/blender_manifest.toml.
 on:
   release:
     types: [published]
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Check tag matches the add-on version
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' print_splitter/blender_manifest.toml)
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' dots_bench/blender_manifest.toml)
           tag="${GITHUB_REF_NAME#v}"
           if [ "$version" != "$tag" ]; then
             echo "::error::Release tag $GITHUB_REF_NAME doesn't match manifest version $version"

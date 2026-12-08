@@ -8,7 +8,7 @@ unit settings instead (e.g. Metric with Unit Scale 0.001).
 
 
 def mm_to_bu(context):
-    settings = context.scene.print_splitter
+    settings = context.scene.dots_bench
     if settings.units == 'MM':
         return 1.0
     unit = context.scene.unit_settings

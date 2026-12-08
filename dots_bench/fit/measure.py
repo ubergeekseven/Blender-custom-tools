@@ -11,7 +11,7 @@ from bpy_extras.io_utils import ImportHelper
 from mathutils import Matrix, Vector
 
 from .landmarks import edit_selection_center
-from .units import bu_to_mm, mm_to_bu
+from ..core.units import bu_to_mm, mm_to_bu
 
 MEASURE_KEY = "ps_measure"
 
@@ -62,10 +62,10 @@ def scale_matrix(a, b, factor, mode):
     return Matrix.Translation(mid) @ lin @ Matrix.Translation(-mid)
 
 
-class PRINTSPLIT_OT_measure_point(bpy.types.Operator):
+class DOTSBENCH_OT_measure_point(bpy.types.Operator):
     """Put measuring point A or B at the 3D cursor (Shift + right-click puts
     it on a surface), or in Edit Mode at the centre of the selected vertices"""
-    bl_idname = "print_splitter.measure_point"
+    bl_idname = "dots_bench.measure_point"
     bl_label = "Set Measuring Point"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -98,15 +98,15 @@ class PRINTSPLIT_OT_measure_point(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_scale_to_distance(bpy.types.Operator):
+class DOTSBENCH_OT_scale_to_distance(bpy.types.Operator):
     """Scale the measured object so A to B is the real distance. Uniform keeps
     the shape; Along A-B only stretches in that direction"""
-    bl_idname = "print_splitter.scale_to_distance"
+    bl_idname = "dots_bench.scale_to_distance"
     bl_label = "Scale to Match"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         obj = measure_owner(context)
         m = measured(obj)
         if m is None:
@@ -148,15 +148,15 @@ def bed_factor(size, bed, fill, allow_turn):
     return min(b / x for b, x in zip(bed, size)) * fill
 
 
-class PRINTSPLIT_OT_scale_to_bed(bpy.types.Operator):
+class DOTSBENCH_OT_scale_to_bed(bpy.types.Operator):
     """Scale the selected objects together, evenly, to the biggest size that
     fits the print bed (with the Fill margin)"""
-    bl_idname = "print_splitter.scale_to_bed"
+    bl_idname = "dots_bench.scale_to_bed"
     bl_label = "Scale to Fit Bed"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         objects = [o for o in context.selected_objects
                    if o.type == 'MESH' and len(o.data.vertices)]
         if not objects:
@@ -206,10 +206,10 @@ def _run_importer(ext, path):
     return None
 
 
-class PRINTSPLIT_OT_import_model(bpy.types.Operator, ImportHelper):
+class DOTSBENCH_OT_import_model(bpy.types.Operator, ImportHelper):
     """Import a scan or a model from elsewhere at real size (STL, OBJ, PLY,
     glTF, FBX). Phone scanning apps usually export metres"""
-    bl_idname = "print_splitter.import_model"
+    bl_idname = "dots_bench.import_model"
     bl_label = "Import Scan or Model"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -264,7 +264,7 @@ class PRINTSPLIT_OT_import_model(bpy.types.Operator, ImportHelper):
         for obj in roots:
             obj.matrix_world = scale @ obj.matrix_world
 
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         main = max(meshes, key=lambda o: len(o.data.vertices))
         if self.use_as == 'REFERENCE':
             s.reference = main
@@ -281,10 +281,10 @@ class PRINTSPLIT_OT_import_model(bpy.types.Operator, ImportHelper):
 # Reference image
 # --------------------------------------------------------------------------
 
-class PRINTSPLIT_OT_add_reference_image(bpy.types.Operator, ImportHelper):
+class DOTSBENCH_OT_add_reference_image(bpy.types.Operator, ImportHelper):
     """Put a photo or drawing on a plane. Then mark two points on it whose
     real distance you know and Scale to Match"""
-    bl_idname = "print_splitter.add_reference_image"
+    bl_idname = "dots_bench.add_reference_image"
     bl_label = "Add Reference Image"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -346,9 +346,9 @@ class PRINTSPLIT_OT_add_reference_image(bpy.types.Operator, ImportHelper):
         return {'FINISHED'}
 
 
-classes = (PRINTSPLIT_OT_measure_point, PRINTSPLIT_OT_scale_to_distance,
-           PRINTSPLIT_OT_scale_to_bed, PRINTSPLIT_OT_import_model,
-           PRINTSPLIT_OT_add_reference_image)
+classes = (DOTSBENCH_OT_measure_point, DOTSBENCH_OT_scale_to_distance,
+           DOTSBENCH_OT_scale_to_bed, DOTSBENCH_OT_import_model,
+           DOTSBENCH_OT_add_reference_image)
 
 
 def register():
