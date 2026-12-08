@@ -23,7 +23,9 @@ from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from .units import bu_to_mm, mm_to_bu
+from ..core.panel import BenchPanel
+from ..popout import draw_stamp_settings, is_hotkey
+from ..core.units import mm_to_bu
 
 STAMP_KEY = "ps_stamp"
 GHOST_KEY = "ps_stamp_ghost"
@@ -129,7 +131,7 @@ class StampSettings(bpy.types.PropertyGroup):
 
 
 def settings(context):
-    return context.scene.print_stamp
+    return context.scene.dots_bench_stamp
 
 
 def get_target(context):
@@ -685,12 +687,12 @@ def _over_ui(area, event):
 
 
 HELP = ("Click: place  •  Ctrl+Wheel: size  •  Shift+Wheel: turn  •  Alt+Wheel: depth  •  "
-        "Tab: cut/add  •  Backspace: remove last  •  Esc / Right-click / Enter: done")
+        "Shift+Alt+D: pause for settings  •  Tab: cut/add  •  Backspace: remove last  •  Esc / Right-click / Enter: done")
 
 
-class PRINTSPLIT_OT_stamp(bpy.types.Operator):
+class DOTSBENCH_OT_stamp(bpy.types.Operator):
     """Click on the model to place the shape; the cut shows as you go"""
-    bl_idname = "print_splitter.stamp"
+    bl_idname = "dots_bench.stamp"
     bl_label = "Stamp"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -778,6 +780,13 @@ class PRINTSPLIT_OT_stamp(bpy.types.Operator):
             if self.session.place() is None:
                 self.report({'WARNING'}, "Not over the model")
             return {'RUNNING_MODAL'}
+        if is_hotkey(event):
+            # Pause: a pop-up can't share the mouse with this tool, so end
+            # the session (stamps stay) and open the settings dialog; its
+            # Stamp button carries on.
+            self._end(context)
+            _open_later(context.window, self.area, self.region)
+            return {'FINISHED'}
         if event.type == 'TAB':
             s = settings(context)
             s.operation = 'ADD' if s.operation == 'CUT' else 'CUT'
@@ -793,15 +802,27 @@ class PRINTSPLIT_OT_stamp(bpy.types.Operator):
         return {'RUNNING_MODAL'}
 
 
+def _open_later(window, area, region):
+    """Open the stamp settings dialog once the current operator has finished."""
+    def go():
+        try:
+            with bpy.context.temp_override(window=window, area=area, region=region):
+                bpy.ops.dots_bench.stamp_settings('INVOKE_DEFAULT')
+        except (ReferenceError, RuntimeError, TypeError):
+            pass  # the window or area went away
+        return None
+    bpy.app.timers.register(go, first_interval=0.01)
+
+
 def _leave_edit_mode(context, target):
     if context.mode != 'OBJECT':
         target.update_from_editmode()
         bpy.ops.object.mode_set(mode='OBJECT')
 
 
-class PRINTSPLIT_OT_stamp_fill(bpy.types.Operator):
+class DOTSBENCH_OT_stamp_fill(bpy.types.Operator):
     """Fill the selected faces (or the whole model) with stamps"""
-    bl_idname = "print_splitter.stamp_fill"
+    bl_idname = "dots_bench.stamp_fill"
     bl_label = "Fill With Stamps"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -845,10 +866,10 @@ class PRINTSPLIT_OT_stamp_fill(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_stamp_apply(bpy.types.Operator):
+class DOTSBENCH_OT_stamp_apply(bpy.types.Operator):
     """Make the stamps part of the mesh. The stamps are kept, hidden, in their
     collection"""
-    bl_idname = "print_splitter.stamp_apply"
+    bl_idname = "dots_bench.stamp_apply"
     bl_label = "Apply Stamps"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -884,9 +905,9 @@ class PRINTSPLIT_OT_stamp_apply(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_stamp_clear(bpy.types.Operator):
+class DOTSBENCH_OT_stamp_clear(bpy.types.Operator):
     """Delete every stamp on the model and its stamp booleans"""
-    bl_idname = "print_splitter.stamp_clear"
+    bl_idname = "dots_bench.stamp_clear"
     bl_label = "Clear Stamps"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -916,9 +937,9 @@ class PRINTSPLIT_OT_stamp_clear(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_stamp_select(bpy.types.Operator):
+class DOTSBENCH_OT_stamp_select(bpy.types.Operator):
     """Select the model's stamps, to move or delete some"""
-    bl_idname = "print_splitter.stamp_select"
+    bl_idname = "dots_bench.stamp_select"
     bl_label = "Select Stamps"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -943,11 +964,9 @@ class PRINTSPLIT_OT_stamp_select(bpy.types.Operator):
 # Panel
 # --------------------------------------------------------------------------
 
-class PRINTSPLIT_PT_stamp(bpy.types.Panel):
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
-    bl_category = "Print Split"
+class DOTSBENCH_PT_stamp(BenchPanel, bpy.types.Panel):
     bl_label = "Stamp & Cut"
+    bench_area = 'STAMP'
 
     def draw(self, context):
         s = settings(context)
@@ -959,32 +978,15 @@ class PRINTSPLIT_PT_stamp(bpy.types.Panel):
             col.label(text="Using: %s" % (target.name if target else "nothing selected"),
                       icon='INFO')
 
-        layout.prop(s, "operation", expand=True)
-        col = layout.column(align=True)
-        col.prop(s, "shape", text="")
-        if s.shape == 'CUSTOM':
-            col.prop(s, "custom_shape", text="")
-            col.prop(s, "custom_scale")
-            if s.custom_shape is not None:
-                d = s.custom_shape.dimensions * bu_to_mm(context) * s.custom_scale / 100.0
-                col.label(text="%.2f × %.2f × %.2f mm" % (d.x, d.y, d.z))
-        else:
-            col.prop(s, "size")
-            if s.shape in ('BOX', 'SLOT'):
-                col.prop(s, "length")
-            col.prop(s, "depth", text="Depth" if s.operation == 'CUT' else "Height")
-        col.prop(s, "standoff")
-        col.prop(s, "spin")
-        if s.shape in ('ROUND', 'SLOT'):
-            col.prop(s, "segments")
-        layout.prop(s, "align", expand=True)
+        draw_stamp_settings(layout, context)
 
         col = layout.column(align=True)
         col.scale_y = 1.4
-        col.operator("print_splitter.stamp", icon='BRUSH_DATA')
+        col.operator("dots_bench.stamp", icon='BRUSH_DATA')
         col = layout.column(align=True)
         col.label(text="Click to place, Esc when done.")
         col.label(text="Ctrl / Shift / Alt + Wheel: size, turn, depth.")
+        col.label(text="Shift + Alt + D: pause, settings at the mouse.")
         col.label(text="Stamps are exact size: scale the model first.")
 
         row = layout.row(align=True)
@@ -1003,56 +1005,57 @@ class PRINTSPLIT_PT_stamp(bpy.types.Panel):
                 col.label(text="Exact solver. Remesh the model,")
                 col.label(text="or turn Live Result off.")
             row = box.row(align=True)
-            row.operator("print_splitter.stamp_select", text="Select", icon='RESTRICT_SELECT_OFF')
-            row.operator("print_splitter.stamp_clear", text="Clear", icon='X')
-            box.operator("print_splitter.stamp_apply", icon='CHECKMARK')
+            row.operator("dots_bench.stamp_select", text="Select", icon='RESTRICT_SELECT_OFF')
+            row.operator("dots_bench.stamp_clear", text="Clear", icon='X')
+            box.operator("dots_bench.stamp_apply", icon='CHECKMARK')
 
 
-class PRINTSPLIT_PT_stamp_fill(bpy.types.Panel):
-    bl_space_type = 'VIEW_3D'
-    bl_region_type = 'UI'
-    bl_category = "Print Split"
+class DOTSBENCH_PT_stamp_fill(BenchPanel, bpy.types.Panel):
     bl_label = "Fill an Area"
-    bl_parent_id = "PRINTSPLIT_PT_stamp"
+    bl_parent_id = "DOTSBENCH_PT_stamp"
     bl_options = {'DEFAULT_CLOSED'}
 
     def draw(self, context):
-        s = settings(context)
-        layout = self.layout
-        col = layout.column(align=True)
-        col.label(text="Select faces in Edit Mode to fill")
-        col.label(text="just them; otherwise the whole model.")
-        layout.prop(s, "fill_pattern", expand=True)
-        col = layout.column(align=True)
-        col.prop(s, "spacing")
-        if s.fill_pattern == 'RINGS':
-            col.prop(s, "row_spacing")
-            col.prop(s, "stagger")
-            col.label(text="Rings go round the model's Z axis.")
-        else:
-            col.prop(s, "seed")
-        layout.operator("print_splitter.stamp_fill", icon='STICKY_UVS_DISABLE')
+        draw_fill(self.layout, context)
+
+
+def draw_fill(layout, context):
+    """Fill settings and button, shared by the sidebar and the pop-out."""
+    s = settings(context)
+    col = layout.column(align=True)
+    col.label(text="Select faces in Edit Mode to fill")
+    col.label(text="just them; otherwise the whole model.")
+    layout.prop(s, "fill_pattern", expand=True)
+    col = layout.column(align=True)
+    col.prop(s, "spacing")
+    if s.fill_pattern == 'RINGS':
+        col.prop(s, "row_spacing")
+        col.prop(s, "stagger")
+        col.label(text="Rings go round the model's Z axis.")
+    else:
+        col.prop(s, "seed")
+    layout.operator("dots_bench.stamp_fill", icon='STICKY_UVS_DISABLE')
 
 
 classes = (
     StampSettings,
-    PRINTSPLIT_OT_stamp,
-    PRINTSPLIT_OT_stamp_fill,
-    PRINTSPLIT_OT_stamp_apply,
-    PRINTSPLIT_OT_stamp_clear,
-    PRINTSPLIT_OT_stamp_select,
-    PRINTSPLIT_PT_stamp,
-    PRINTSPLIT_PT_stamp_fill,
+    DOTSBENCH_OT_stamp,
+    DOTSBENCH_OT_stamp_fill,
+    DOTSBENCH_OT_stamp_apply,
+    DOTSBENCH_OT_stamp_clear,
+    DOTSBENCH_OT_stamp_select,
+    DOTSBENCH_PT_stamp,
+    DOTSBENCH_PT_stamp_fill,
 )
 
 
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
-    bpy.types.Scene.print_stamp = PointerProperty(type=StampSettings)
+    bpy.types.Scene.dots_bench_stamp = PointerProperty(type=StampSettings)
 
 
 def unregister():
-    del bpy.types.Scene.print_stamp
+    del bpy.types.Scene.dots_bench_stamp
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)

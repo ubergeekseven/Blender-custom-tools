@@ -96,15 +96,15 @@ def restore_made_size(obj):
     return True
 
 
-class PRINTSPLIT_OT_confirm_size(bpy.types.Operator):
+class DOTSBENCH_OT_confirm_size(bpy.types.Operator):
     """Mark the object's current size as final. Pin holes and pins are made
     at real size, so scale first (Head Fit helps), then cut"""
-    bl_idname = "print_splitter.confirm_size"
+    bl_idname = "dots_bench.confirm_size"
     bl_label = "Size Is Final"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        from .ops_split import get_target
+        from ..split.ops_split import get_target
         obj = get_target(context)
         if obj is None:
             self.report({'ERROR'}, "Pick a mesh object")
@@ -115,10 +115,10 @@ class PRINTSPLIT_OT_confirm_size(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_restore_cut_size(bpy.types.Operator):
+class DOTSBENCH_OT_restore_cut_size(bpy.types.Operator):
     """Scale pieces and pins that were resized after cutting back to the size
     they were made at, so the pins fit the holes again"""
-    bl_idname = "print_splitter.restore_cut_size"
+    bl_idname = "dots_bench.restore_cut_size"
     bl_label = "Undo Scaling After Cut"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -130,7 +130,7 @@ class PRINTSPLIT_OT_restore_cut_size(bpy.types.Operator):
         return {'FINISHED'} if done else {'CANCELLED'}
 
 
-classes = (PRINTSPLIT_OT_confirm_size, PRINTSPLIT_OT_restore_cut_size)
+classes = (DOTSBENCH_OT_confirm_size, DOTSBENCH_OT_restore_cut_size)
 
 
 def register():

@@ -14,17 +14,17 @@ import bmesh  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import print_splitter  # noqa: E402
-from print_splitter import stamp  # noqa: E402
+import dots_bench  # noqa: E402
+from dots_bench.stamp import tool as stamp  # noqa: E402
 
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     try:
-        print_splitter.unregister()
+        dots_bench.unregister()
     except Exception:
         pass
-    print_splitter.register()
+    dots_bench.register()
     return bpy.context
 
 
@@ -97,7 +97,7 @@ def mesh_dims(me):
 
 def test_built_in_shapes_are_true_size():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     s.depth, s.standoff = 10.0, 1.0
     s.shape, s.size = 'ROUND', 10.0
     d, zlo, zhi = mesh_dims(stamp.shape_mesh(ctx, s))
@@ -125,7 +125,7 @@ def test_built_in_shapes_are_true_size():
 
 def test_same_settings_share_a_mesh():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     a = stamp.shape_mesh(ctx, s)
     b = stamp.shape_mesh(ctx, s)
     assert a is b
@@ -135,7 +135,7 @@ def test_same_settings_share_a_mesh():
 
 def test_custom_shape_keeps_its_real_size():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bm.transform(Matrix.Diagonal((4.0, 6.0, 8.0, 1.0)))
@@ -167,7 +167,7 @@ def test_stamp_matrix_faces_the_normal():
 
 def _hole_through_slab(solver):
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     obj = slab()
     s.solver = solver
     s.shape, s.size, s.depth = 'ROUND', 10.0, 10.0
@@ -193,7 +193,7 @@ def test_hole_through_slab_exact():
 
 def test_add_boss():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     obj = slab()
     s.operation, s.shape, s.size, s.depth = 'ADD', 'ROUND', 10.0, 10.0
     full = eval_volume(obj)
@@ -221,7 +221,7 @@ def test_stamp_follows_a_scaled_moved_model():
 
 def test_session_hover_place_undo():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     obj = slab()
     sess = stamp.StampSession(ctx, obj)
     ghost = sess.ghost
@@ -268,7 +268,7 @@ def GHOST_GONE():
 
 def test_view_facing():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     obj = slab()
     s.align = 'VIEW'
     sess = stamp.StampSession(ctx, obj)
@@ -281,12 +281,12 @@ def test_view_facing():
 
 def test_fill_scatter_on_selected_faces():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     obj = slab()
     for p in obj.data.polygons:
         p.select = p.normal.z > 0.9
     s.fill_pattern, s.spacing, s.size = 'SCATTER', 15.0, 5.0
-    assert bpy.ops.print_splitter.stamp_fill() == {'FINISHED'}
+    assert bpy.ops.dots_bench.stamp_fill() == {'FINISHED'}
     stamps = stamp.stamps_of(obj)
     assert 25 <= len(stamps) <= 60, len(stamps)
     pts = [o.matrix_world.translation for o in stamps]
@@ -297,9 +297,9 @@ def test_fill_scatter_on_selected_faces():
             assert (pts[i] - pts[j]).length >= 15.0 - 1e-4
     # Same seed, same spread.
     first = sorted(tuple(round(c, 4) for c in p) for p in pts)
-    bpy.ops.print_splitter.stamp_clear('EXEC_DEFAULT')
+    bpy.ops.dots_bench.stamp_clear('EXEC_DEFAULT')
     assert not stamp.stamps_of(obj) and not obj.modifiers
-    bpy.ops.print_splitter.stamp_fill()
+    bpy.ops.dots_bench.stamp_fill()
     again = sorted(tuple(round(c, 4) for c in o.matrix_world.translation)
                    for o in stamp.stamps_of(obj))
     assert first == again
@@ -307,11 +307,11 @@ def test_fill_scatter_on_selected_faces():
 
 def test_fill_rings_round_a_vase_and_apply():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     obj = vase()
     s.fill_pattern, s.spacing, s.row_spacing = 'RINGS', 20.0, 20.0
     s.shape, s.size, s.depth = 'HEX', 8.0, 10.0
-    assert bpy.ops.print_splitter.stamp_fill() == {'FINISHED'}
+    assert bpy.ops.dots_bench.stamp_fill() == {'FINISHED'}
     stamps = stamp.stamps_of(obj)
     per_ring = round(2 * math.pi * 40 / 20)  # 13
     assert len(stamps) == 5 * per_ring, len(stamps)
@@ -331,7 +331,7 @@ def test_fill_rings_round_a_vase_and_apply():
     obj.modifiers[stamp.MOD_NAMES['CUT']].show_viewport = False
     full = eval_volume(obj)
     obj.modifiers[stamp.MOD_NAMES['CUT']].show_viewport = True
-    assert bpy.ops.print_splitter.stamp_apply() == {'FINISHED'}
+    assert bpy.ops.dots_bench.stamp_apply() == {'FINISHED'}
     assert not obj.modifiers
     assert stamp.stamp_collection(obj, 'CUT', create=False) is None
     assert not any(o.visible_get() for o in stamps)
@@ -348,7 +348,7 @@ def test_fill_rings_round_a_vase_and_apply():
 
 def test_fill_rings_only_in_selected_band():
     ctx = reset()
-    s = ctx.scene.print_stamp
+    s = ctx.scene.dots_bench_stamp
     obj = vase(segments=96)
     me = obj.data
     for p in me.polygons:
@@ -358,7 +358,7 @@ def test_fill_rings_only_in_selected_band():
     for p in me.polygons:
         p.select = abs(p.normal.z) < 0.1 and p.center.length > 38 and p.center.x > 0
     s.fill_pattern, s.spacing, s.row_spacing = 'RINGS', 20.0, 20.0
-    assert bpy.ops.print_splitter.stamp_fill() == {'FINISHED'}
+    assert bpy.ops.dots_bench.stamp_fill() == {'FINISHED'}
     for o in stamp.stamps_of(obj):
         assert o.matrix_world.translation.x > -1e-3
 
@@ -379,20 +379,30 @@ def test_auto_solver_needs_watertight():
 def test_operators_and_panels():
     ctx = reset()
     for name in ("stamp", "stamp_fill", "stamp_apply", "stamp_clear", "stamp_select"):
-        assert hasattr(bpy.ops.print_splitter, name), name
-    s = ctx.scene.print_stamp
+        assert hasattr(bpy.ops.dots_bench, name), name
+    s = ctx.scene.dots_bench_stamp
     obj = slab()
     stamp.add_stamp(ctx, obj, stamp.stamp_matrix(Vector((0, 0, 5)), Vector((0, 0, 1))))
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from test_print_splitter import _Layout
+    from test_fit_split import _Layout
     for shape in [i.identifier for i in s.bl_rna.properties["shape"].enum_items]:
         for pattern in ('SCATTER', 'RINGS'):
             s.shape, s.fill_pattern = shape, pattern
-            for panel in (stamp.PRINTSPLIT_PT_stamp, stamp.PRINTSPLIT_PT_stamp_fill):
+            for panel in (stamp.DOTSBENCH_PT_stamp, stamp.DOTSBENCH_PT_stamp_fill):
                 holder = type("Holder", (), {})()
                 holder.layout = _Layout()
                 panel.draw(holder, ctx)
-    assert bpy.ops.print_splitter.stamp_select() == {'FINISHED'}
+    from dots_bench import popout
+    for panel in (popout.DOTSBENCH_OT_stamp_settings, popout.DOTSBENCH_PT_stamp_fill_pop):
+        holder = type("Holder", (), {})()
+        holder.layout = _Layout()
+        panel.draw(holder, ctx)
+    holder = type("Holder", (), {})()
+    holder.layout = _Layout()
+    popout.DOTSBENCH_MT_pie.draw(holder, ctx)
+    ops = {a for a, _t in holder.layout.log}
+    assert {"dots_bench.stamp", "dots_bench.popout", "dots_bench.stamp_settings", "dots_bench.stamp_apply"} <= ops, ops
+    assert bpy.ops.dots_bench.stamp_select() == {'FINISHED'}
     assert [o.name for o in ctx.selected_objects] == [stamp.stamps_of(obj)[0].name]
 
 

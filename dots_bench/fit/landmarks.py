@@ -18,7 +18,7 @@ import numpy as np
 from bpy.props import EnumProperty, StringProperty
 from mathutils import Matrix, Vector
 
-from .units import bu_to_mm, mm_to_bu
+from ..core.units import bu_to_mm, mm_to_bu
 
 POINT_KEY = "ps_landmark"  # order the point was added in
 LABEL_KEY = "ps_label"
@@ -155,12 +155,12 @@ def next_label(item, reference):
     return None
 
 
-class PRINTSPLIT_OT_add_point(bpy.types.Operator):
+class DOTSBENCH_OT_add_point(bpy.types.Operator):
     """Add a reference point at the 3D cursor (Shift + right-click puts it on
     a surface), or in Edit Mode at the centre of the selected vertices, e.g.
     an eye hole's rim. On the item it takes the name of the next reference
     point it doesn't have yet"""
-    bl_idname = "print_splitter.add_point"
+    bl_idname = "dots_bench.add_point"
     bl_label = "Add Point"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -175,7 +175,7 @@ class PRINTSPLIT_OT_add_point(bpy.types.Operator):
         description="Point name. Empty: the next unmatched reference point, or Point N")
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         choices = {'ITEM': s.item, 'REFERENCE': s.reference}
         obj, loc = edit_selection_center(context)
         if obj is not None:
@@ -215,9 +215,9 @@ class PRINTSPLIT_OT_add_point(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_remove_point(bpy.types.Operator):
+class DOTSBENCH_OT_remove_point(bpy.types.Operator):
     """Remove this point"""
-    bl_idname = "print_splitter.remove_point"
+    bl_idname = "dots_bench.remove_point"
     bl_label = "Remove Point"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -225,7 +225,7 @@ class PRINTSPLIT_OT_remove_point(bpy.types.Operator):
     name: StringProperty()
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         obj = s.item if self.target == 'ITEM' else s.reference
         for p in points(obj):
             if label(p) == self.name:
@@ -234,14 +234,14 @@ class PRINTSPLIT_OT_remove_point(bpy.types.Operator):
         return {'CANCELLED'}
 
 
-class PRINTSPLIT_OT_clear_points(bpy.types.Operator):
+class DOTSBENCH_OT_clear_points(bpy.types.Operator):
     """Remove the points you placed on the item and the reference"""
-    bl_idname = "print_splitter.clear_points"
+    bl_idname = "dots_bench.clear_points"
     bl_label = "Clear Points"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         for obj in (s.item, s.reference):
             for p in points(obj):
                 if not p.get("ps_builtin"):
@@ -249,15 +249,15 @@ class PRINTSPLIT_OT_clear_points(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_fit_to_points(bpy.types.Operator):
+class DOTSBENCH_OT_fit_to_points(bpy.types.Operator):
     """Scale (and optionally move, turn or stretch) the item so its points
     match the reference's. Afterwards, Scale to Clearance adds breathing room"""
-    bl_idname = "print_splitter.fit_to_points"
+    bl_idname = "dots_bench.fit_to_points"
     bl_label = "Fit to Points"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         if s.item is None or s.reference is None:
             self.report({'ERROR'}, "Pick the reference and the item first")
             return {'CANCELLED'}
@@ -286,8 +286,8 @@ class PRINTSPLIT_OT_fit_to_points(bpy.types.Operator):
         return {'FINISHED'}
 
 
-classes = (PRINTSPLIT_OT_add_point, PRINTSPLIT_OT_remove_point, PRINTSPLIT_OT_clear_points,
-           PRINTSPLIT_OT_fit_to_points)
+classes = (DOTSBENCH_OT_add_point, DOTSBENCH_OT_remove_point, DOTSBENCH_OT_clear_points,
+           DOTSBENCH_OT_fit_to_points)
 
 
 def register():

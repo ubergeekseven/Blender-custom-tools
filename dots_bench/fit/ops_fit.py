@@ -7,9 +7,9 @@ from bpy.props import EnumProperty
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
-from . import geometry as geo
+from ..core import geometry as geo
 from . import head as head_mod
-from .units import bu_to_mm, mm_to_bu
+from ..core.units import bu_to_mm, mm_to_bu
 
 FIT_ATTR = "Fit Check"
 COLORS = {
@@ -114,7 +114,7 @@ def _show_attribute_colors(context):
 
 
 def _reference_and_item(op, context):
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     if s.reference is None or s.item is None:
         op.report({'ERROR'}, "Pick both the reference and the item")
         return None, None
@@ -151,7 +151,7 @@ def make_reference(context, name, bm, points=None, smooth=True):
     context.view_layer.update()
     if points:
         add_builtin_points(context, obj, points)
-    context.scene.print_splitter.reference = obj
+    context.scene.dots_bench.reference = obj
     for o in context.selected_objects:
         o.select_set(False)
     obj.select_set(True)
@@ -159,16 +159,16 @@ def make_reference(context, name, bm, points=None, smooth=True):
     return obj
 
 
-class PRINTSPLIT_OT_add_head(bpy.types.Operator):
+class DOTSBENCH_OT_add_head(bpy.types.Operator):
     """Add a generic head sized to the measurements at the 3D cursor, with
     eyes set by the pupil distance and named points (crown, eyes, nose tip,
     chin, ears, back of head) ready to match on a mask"""
-    bl_idname = "print_splitter.add_head"
+    bl_idname = "dots_bench.add_head"
     bl_label = "Add Head From Measurements"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         mm = mm_to_bu(context)
         w, l, h = s.head_width * mm, s.head_length * mm, s.head_height * mm
         ipd = s.head_ipd * mm
@@ -193,14 +193,14 @@ class PRINTSPLIT_OT_add_head(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_head_from_hat_size(bpy.types.Operator):
+class DOTSBENCH_OT_head_from_hat_size(bpy.types.Operator):
     """Set head width and length from a hat size, keeping their proportions"""
-    bl_idname = "print_splitter.head_from_hat_size"
+    bl_idname = "dots_bench.head_from_hat_size"
     bl_label = "Use Hat Size"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         circ = head_mod.hat_size_to_circumference(s.hat_system, s.hat_size)
         s.head_width, s.head_length = head_mod.head_from_circumference(
             s.head_width, s.head_length, circ)
@@ -209,11 +209,11 @@ class PRINTSPLIT_OT_head_from_hat_size(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_scale_to_measurements(bpy.types.Operator):
+class DOTSBENCH_OT_scale_to_measurements(bpy.types.Operator):
     """Scale an imported head model to the measured width, length and height
     (its whole bounding box, along world X, Y and Z). Not for masks: ears or
     horns would count toward the size. Use reference points for a mask"""
-    bl_idname = "print_splitter.scale_to_measurements"
+    bl_idname = "dots_bench.scale_to_measurements"
     bl_label = "Scale Head Model to Measurements"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -230,7 +230,7 @@ class PRINTSPLIT_OT_scale_to_measurements(bpy.types.Operator):
         if obj is None or obj.type != 'MESH':
             self.report({'ERROR'}, "Select a mesh object")
             return {'CANCELLED'}
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         mm = mm_to_bu(context)
         dims, center = _world_dims(obj)
         want = Vector((s.head_width, s.head_length, s.head_height)) * mm
@@ -245,11 +245,11 @@ class PRINTSPLIT_OT_scale_to_measurements(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_check_fit(bpy.types.Operator):
+class DOTSBENCH_OT_check_fit(bpy.types.Operator):
     """Colour the reference (e.g. head) by how it sits in the item (e.g.
     mask): red where it pokes into the item, orange where the gap is under
     Min Gap, green where it fits, grey where the item is out of range"""
-    bl_idname = "print_splitter.check_fit"
+    bl_idname = "dots_bench.check_fit"
     bl_label = "Check Fit"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -257,7 +257,7 @@ class PRINTSPLIT_OT_check_fit(bpy.types.Operator):
         head, mask = _reference_and_item(self, context)
         if head is None:
             return {'CANCELLED'}
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         mm = mm_to_bu(context)
         checker = FitChecker(context, head, mask)
         classes, dists, overlap, min_gap = checker.measure(s.fit_range * mm)
@@ -276,11 +276,11 @@ class PRINTSPLIT_OT_check_fit(bpy.types.Operator):
         return {'FINISHED'}
 
 
-class PRINTSPLIT_OT_scale_mask_to_fit(bpy.types.Operator):
+class DOTSBENCH_OT_scale_mask_to_fit(bpy.types.Operator):
     """Scale the item about the reference's centre until the closest gap is
     Min Gap: grows an item that is too tight, shrinks one that is too loose.
     Put the reference where it will sit in the item first"""
-    bl_idname = "print_splitter.scale_mask_to_fit"
+    bl_idname = "dots_bench.scale_mask_to_fit"
     bl_label = "Scale to Clearance"
     bl_options = {'REGISTER', 'UNDO'}
 
@@ -288,7 +288,7 @@ class PRINTSPLIT_OT_scale_mask_to_fit(bpy.types.Operator):
         head, mask = _reference_and_item(self, context)
         if head is None:
             return {'CANCELLED'}
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         mm = mm_to_bu(context)
         # Aim a hair over the minimum so rounding can't leave it just under.
         need = s.min_clearance * mm * 1.0001
@@ -338,11 +338,11 @@ class PRINTSPLIT_OT_scale_mask_to_fit(bpy.types.Operator):
 
 
 classes = (
-    PRINTSPLIT_OT_add_head,
-    PRINTSPLIT_OT_head_from_hat_size,
-    PRINTSPLIT_OT_scale_to_measurements,
-    PRINTSPLIT_OT_check_fit,
-    PRINTSPLIT_OT_scale_mask_to_fit,
+    DOTSBENCH_OT_add_head,
+    DOTSBENCH_OT_head_from_hat_size,
+    DOTSBENCH_OT_scale_to_measurements,
+    DOTSBENCH_OT_check_fit,
+    DOTSBENCH_OT_scale_mask_to_fit,
 )
 
 

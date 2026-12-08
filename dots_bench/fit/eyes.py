@@ -7,9 +7,9 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-from . import geometry as geo
+from ..core import geometry as geo
 from . import landmarks
-from .units import bu_to_mm, mm_to_bu
+from ..core.units import bu_to_mm, mm_to_bu
 
 SIGHT_KEY = "ps_sight_lines"
 # Roughly how far a person sees from straight ahead with one eye.
@@ -111,17 +111,17 @@ def _sight_lines(context, views):
     return obj
 
 
-class PRINTSPLIT_OT_check_eyes(bpy.types.Operator):
+class DOTSBENCH_OT_check_eyes(bpy.types.Operator):
     """Check what each eye can see through the mask: degrees clear outward,
     inward, up and down, and how far each eye hole is from the line of sight
     (mark the holes' centres as Left eye / Right eye on the mask). Draws the
     clear limits as sight lines"""
-    bl_idname = "print_splitter.check_eyes"
+    bl_idname = "dots_bench.check_eyes"
     bl_label = "Check Eyes"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
-        s = context.scene.print_splitter
+        s = context.scene.dots_bench
         if s.reference is None or s.item is None:
             self.report({'ERROR'}, "Pick the head and the mask")
             return {'CANCELLED'}
@@ -146,13 +146,13 @@ class PRINTSPLIT_OT_check_eyes(bpy.types.Operator):
                     abs(ox) * to_mm, "out" if ox >= 0 else "in",
                     abs(oy) * to_mm, "above" if oy >= 0 else "below")
             parts.append(text)
-            print("Print Splitter eye check:", text)
+            print("Dot's Bench eye check:", text)
         blocked = any(not v["ahead"] or v["inside"] for v in views.values())
         self.report({'WARNING'} if blocked else {'INFO'}, " | ".join(parts))
         return {'FINISHED'}
 
 
-classes = (PRINTSPLIT_OT_check_eyes,)
+classes = (DOTSBENCH_OT_check_eyes,)
 
 
 def register():

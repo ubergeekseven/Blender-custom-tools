@@ -10,8 +10,8 @@ import math
 
 from mathutils import Matrix
 
-from . import geometry as geo
-from .units import mm_to_bu
+from ..core import geometry as geo
+from ..core.units import mm_to_bu
 
 # Typical metric sizes in mm: clearance hole (ISO 273 medium), socket head
 # diameter and height, pilot hole for tapping into plastic, and the hole for
@@ -43,7 +43,7 @@ def apply_screw_defaults(s):
 def connector_dims(context):
     """(radius, depth per side) in scene units: the space a connector needs
     round its centre, for previews and Auto Place."""
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     mm = mm_to_bu(context)
     if s.connector == 'MAGNETS':
         return ((s.magnet_diameter + s.magnet_clearance) * 0.5 * mm,
@@ -76,7 +76,7 @@ def cutters(context, frame, centers, bvh):
     """Holes for each piece: (for A, for B, notes). Each hole is (mesh, world
     matrix). ``bvh`` is the uncut object in world space, used to find where
     a screw hole leaves piece A's outer surface."""
-    s = context.scene.print_splitter
+    s = context.scene.dots_bench
     mm = mm_to_bu(context)
     segs = s.hole_segments
     for_a, for_b, notes = [], [], []
