@@ -65,15 +65,25 @@ def draw_stamp_settings(layout, context, compact=False):
     pop-out box."""
     from .core.units import bu_to_mm
     s = context.scene.dots_bench_stamp
+    if compact:
+        layout.prop(s, "target")
     layout.prop(s, "operation", expand=True)
     col = layout.column(align=True)
     col.prop(s, "shape", text="")
     if s.shape == 'CUSTOM':
-        col.prop(s, "custom_shape", text="")
+        col.prop(s, "custom_shape")
         col.prop(s, "custom_scale")
         if s.custom_shape is not None:
             d = s.custom_shape.dimensions * bu_to_mm(context) * s.custom_scale / 100.0
             col.label(text="%.2f × %.2f × %.2f mm" % (d.x, d.y, d.z))
+            row = col.row(align=True)
+            row.prop(s, "custom_lead", text="Into Surface")
+            if compact:
+                # A button here would leave this dialog open behind the
+                # picker, so picking is E while stamping.
+                col.label(text="E while stamping: click a face of %s" % s.custom_shape.name)
+            else:
+                row.operator("dots_bench.stamp_pick_face", text="", icon='EYEDROPPER')
     else:
         col.prop(s, "size")
         if s.shape in ('BOX', 'SLOT'):

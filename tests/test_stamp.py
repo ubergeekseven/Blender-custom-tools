@@ -141,6 +141,7 @@ def test_custom_shape_keeps_its_real_size():
     bm.transform(Matrix.Diagonal((4.0, 6.0, 8.0, 1.0)))
     shape = link("Leaf", bm)
     shape.scale = (2.0, 2.0, 2.0)
+    ctx.view_layer.update()
     s.shape, s.custom_shape, s.standoff = 'CUSTOM', shape, 1.0
     d, zlo, zhi = mesh_dims(stamp.shape_mesh(ctx, s))
     close(d[0], 8.0, 1e-5)
@@ -150,6 +151,97 @@ def test_custom_shape_keeps_its_real_size():
     s.custom_scale = 50.0
     d, _, _ = mesh_dims(stamp.shape_mesh(ctx, s))
     close(d[0], 4.0, 1e-5)
+
+
+def _box(name, x, y, z):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bm.transform(Matrix.Diagonal((x, y, z, 1.0)))
+    return link(name, bm)
+
+
+def test_custom_shape_side_into_surface():
+    ctx = reset()
+    s = ctx.scene.dots_bench_stamp
+    shape = _box("Key", 4.0, 6.0, 8.0)
+    s.shape, s.custom_shape, s.standoff, s.operation = 'CUSTOM', shape, 1.0, 'CUT'
+    d, zlo, zhi = mesh_dims(stamp.shape_mesh(ctx, s))
+    close(d[2], 8.0, 1e-5)
+    s.custom_lead = 'FRONT'
+    d, zlo, zhi = mesh_dims(stamp.shape_mesh(ctx, s))
+    close(d[2], 6.0, 1e-5)
+    close(zhi, 1.0, 1e-5)
+    s.custom_lead = 'RIGHT'
+    d, _, _ = mesh_dims(stamp.shape_mesh(ctx, s))
+    close(d[2], 4.0, 1e-5)
+    # A cone with its tip up: Top in puts the tip deepest.
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=3.0, radius2=0.0, depth=5.0)
+    cone = link("Cone", bm)
+    s.custom_shape, s.custom_lead = cone, 'BOTTOM'
+    me = stamp.shape_mesh(ctx, s)
+    lo = min(v.co.z for v in me.vertices)
+    assert sum(1 for v in me.vertices if abs(v.co.z - lo) < 1e-5) > 1
+    s.custom_lead = 'TOP'
+    me = stamp.shape_mesh(ctx, s)
+    lo = min(v.co.z for v in me.vertices)
+    assert sum(1 for v in me.vertices if abs(v.co.z - lo) < 1e-5) == 1
+    # Stepping with F goes round the sides.
+    s.custom_lead = 'RIGHT'
+    stamp.next_lead(s)
+    assert s.custom_lead == 'BOTTOM'
+
+
+def test_custom_shape_uses_its_rotation():
+    ctx = reset()
+    s = ctx.scene.dots_bench_stamp
+    shape = _box("Key", 4.0, 6.0, 8.0)
+    shape.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+    ctx.view_layer.update()
+    s.shape, s.custom_shape = 'CUSTOM', shape
+    d, _, _ = mesh_dims(stamp.shape_mesh(ctx, s))
+    close(d[2], 6.0, 1e-4)  # it lies on its side in the scene
+    close(sorted(d[:2])[1], 8.0, 1e-4)
+
+
+def test_pick_face_of_brush():
+    ctx = reset()
+    s = ctx.scene.dots_bench_stamp
+    shape = _box("Key", 4.0, 6.0, 8.0)
+    shape.location = (50.0, 0.0, 0.0)
+    shape.rotation_euler = (0.0, 0.0, math.radians(90.0))
+    ctx.view_layer.update()
+    s.shape, s.custom_shape = 'CUSTOM', shape
+    assert not stamp.pick_face(ctx, Vector((0, 50, 0)), Vector((1, 0, 0)))
+    # Hit the face that looks towards world -X: turned 90° that is local +Y.
+    assert stamp.pick_face(ctx, Vector((0, 0, 0)), Vector((1, 0, 0)))
+    assert s.custom_lead == 'FACE'
+    close(Vector(s.custom_face_normal).dot(Vector((0, 1, 0))), 1.0, 1e-5)
+    d, zlo, zhi = mesh_dims(stamp.shape_mesh(ctx, s))
+    close(d[2], 6.0, 1e-4)
+    close(zhi, s.standoff, 1e-4)
+    stamp.next_lead(s)  # the picked face is in the F cycle now
+    assert s.custom_lead == 'BOTTOM'
+    stamp.next_lead(s, -1)
+    assert s.custom_lead == 'FACE'
+
+
+def test_brush_shape_is_not_the_model():
+    ctx = reset()
+    s = ctx.scene.dots_bench_stamp
+    model = slab()
+    shape = _box("Key", 4.0, 6.0, 8.0)  # now active
+    s.shape, s.custom_shape = 'CUSTOM', shape
+    assert stamp.get_target(ctx) is None
+    assert stamp.is_brush(ctx, shape)
+    assert not stamp._target_ok(s, shape)
+    assert not stamp._brush_ok(s, shape) or s.target is None
+    s.target = model
+    assert stamp.get_target(ctx) is model
+    assert not stamp._brush_ok(s, model)
+    s.shape = 'ROUND'
+    s.target = None
+    assert stamp.get_target(ctx) is shape  # not a brush when not Custom
 
 
 def test_stamp_matrix_faces_the_normal():

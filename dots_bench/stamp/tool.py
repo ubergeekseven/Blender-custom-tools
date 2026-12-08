@@ -17,8 +17,8 @@ import random
 import bmesh
 import bpy
 import numpy as np
-from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty,
-                       PointerProperty)
+from bpy.props import (BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty,
+                       IntProperty, PointerProperty)
 from bpy_extras import view3d_utils
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
@@ -45,6 +45,26 @@ def _not_stamp(_self, obj):
     return obj.type == 'MESH' and not obj.get(STAMP_KEY) and not obj.get(GHOST_KEY)
 
 
+def _target_ok(self, obj):
+    return _not_stamp(self, obj) and obj is not self.custom_shape
+
+
+def _brush_ok(self, obj):
+    return _not_stamp(self, obj) and obj is not self.target
+
+
+# Sides of a custom shape, as it sits in the viewport, that can go into the
+# model: the direction out of that side.
+LEAD_SIDES = {
+    'BOTTOM': ("Bottom", (0.0, 0.0, -1.0)),
+    'TOP': ("Top", (0.0, 0.0, 1.0)),
+    'FRONT': ("Front", (0.0, -1.0, 0.0)),
+    'BACK': ("Back", (0.0, 1.0, 0.0)),
+    'LEFT': ("Left", (-1.0, 0.0, 0.0)),
+    'RIGHT': ("Right", (1.0, 0.0, 0.0)),
+}
+
+
 def _update_live(self, context):
     for obj in context.scene.objects:
         for name in MOD_NAMES.values():
@@ -62,8 +82,8 @@ def _update_solver(self, context):
 
 class StampSettings(bpy.types.PropertyGroup):
     target: PointerProperty(
-        name="Model", type=bpy.types.Object, poll=_not_stamp,
-        description="Model to stamp. Empty: the active object")
+        name="Stamp Onto", type=bpy.types.Object, poll=_target_ok,
+        description="Model that gets cut or added to. Empty: the active object")
     operation: EnumProperty(
         name="Operation",
         items=[('CUT', "Cut", "Remove the shape from the model"),
@@ -94,11 +114,22 @@ class StampSettings(bpy.types.PropertyGroup):
     segments: IntProperty(name="Segments", description="Sides of round shapes",
                           default=48, min=6, max=256)
     custom_shape: PointerProperty(
-        name="Shape Object", type=bpy.types.Object, poll=_not_stamp,
-        description="Mesh to stamp. Model it with +Z pointing out of the surface; "
-        "it is centred on the point, its top at the overlap above the surface")
+        name="Brush Shape", type=bpy.types.Object, poll=_brush_ok,
+        description="Mesh to stamp, at its real size and as it sits in the scene. "
+        "Into Surface picks which side of it goes into the model")
     custom_scale: FloatProperty(name="Scale", description="Scale of the custom shape",
                                 default=100.0, min=0.1, soft_max=1000.0, subtype='PERCENTAGE')
+    custom_lead: EnumProperty(
+        name="Into Surface",
+        description="Side of the brush shape that goes into the model, as the "
+        "shape sits in the viewport. F while stamping steps through them",
+        items=[(k, label, "The shape's %s side goes into the model" % label.lower())
+               for k, (label, _v) in LEAD_SIDES.items()] +
+              [('FACE', "Picked Face", "The face you picked on the shape goes into the model")],
+        default='BOTTOM')
+    custom_face_normal: FloatVectorProperty(
+        name="Picked Face", size=3, default=(0.0, 0.0, -1.0), options={'HIDDEN'},
+        description="Outward normal of the picked face, in the shape's own axes")
     align: EnumProperty(
         name="Facing",
         items=[('NORMAL', "Surface", "Point the shape along the surface normal"),
@@ -137,9 +168,35 @@ def settings(context):
 def get_target(context):
     s = settings(context)
     obj = s.target or context.active_object
-    if obj is not None and _not_stamp(None, obj):
+    if obj is not None and _not_stamp(None, obj) and not is_brush(context, obj):
         return obj
     return None
+
+
+def is_brush(context, obj):
+    """True if ``obj`` is the custom brush shape, which can't be stamped onto."""
+    s = settings(context)
+    return s.shape == 'CUSTOM' and obj is not None and obj is s.custom_shape
+
+
+def lead_matrix(s):
+    """Rotation and scale for the custom shape, from its own axes to the
+    stamp's, so the chosen side points down (-Z, into the model)."""
+    src = s.custom_shape
+    m = src.matrix_world.to_3x3() * (s.custom_scale / 100.0)
+    if s.custom_lead == 'FACE':
+        n = Vector(s.custom_face_normal)
+        # Normals transform by the inverse transpose.
+        try:
+            lead = m.inverted().transposed() @ n
+        except ValueError:
+            lead = n
+    else:
+        lead = Vector(LEAD_SIDES[s.custom_lead][1])
+    if lead.length < 1e-9:
+        lead = Vector((0.0, 0.0, -1.0))
+    rot = lead.normalized().rotation_difference(Vector((0.0, 0.0, -1.0))).to_matrix()
+    return rot @ m
 
 
 # --------------------------------------------------------------------------
@@ -205,10 +262,10 @@ def shape_key(context, s):
         src = s.custom_shape
         if src is None or src.type != 'MESH':
             return None
-        d = src.dimensions
-        return "CUSTOM|%s|%d|%.5g,%.5g,%.5g|%.5g|%s|%.5g" % (
-            src.data.name, len(src.data.vertices), d.x, d.y, d.z, s.custom_scale,
-            s.operation, s.standoff * k)
+        m = lead_matrix(s)
+        return "CUSTOM|%s|%d|%s|%s|%.5g" % (
+            src.data.name, len(src.data.vertices),
+            ",".join("%.5g" % v for row in m for v in row), s.operation, s.standoff * k)
     return "%s|%.5g|%.5g|%d|%.5g|%.5g" % (
         s.shape, s.size * k, s.length * k if s.shape in ('BOX', 'SLOT') else 0.0,
         s.segments if s.shape in ('ROUND', 'SLOT') else 0, z0, z1)
@@ -223,8 +280,10 @@ def _build_shape(context, s):
     src = s.custom_shape
     bm = bmesh.new()
     bm.from_mesh(src.data)
-    f = s.custom_scale / 100.0
-    bm.transform(Matrix.Diagonal((src.scale.x * f, src.scale.y * f, src.scale.z * f, 1.0)))
+    m = lead_matrix(s)
+    bm.transform(m.to_4x4())
+    if m.determinant() < 0.0:  # mirrored: keep the faces pointing out
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
     if bm.verts:
         co = np.array([v.co[:] for v in bm.verts])
         lo, hi = co.min(0), co.max(0)
@@ -255,6 +314,21 @@ def shape_mesh(context, s):
     return me
 
 
+LEAD_ORDER = ('BOTTOM', 'TOP', 'FRONT', 'BACK', 'LEFT', 'RIGHT')
+
+
+def lead_label(s):
+    return "Picked face" if s.custom_lead == 'FACE' else LEAD_SIDES[s.custom_lead][0]
+
+
+def next_lead(s, steps=1):
+    """Step Into Surface through the six sides (and the picked face, once
+    one has been picked)."""
+    order = list(LEAD_ORDER) + (['FACE'] if s.get("custom_face_normal") is not None else [])
+    i = order.index(s.custom_lead) if s.custom_lead in order else 0
+    s.custom_lead = order[(i + steps) % len(order)]
+
+
 def describe(s):
     if s.shape == 'ROUND':
         size = "Ø%.2f" % s.size
@@ -263,8 +337,10 @@ def describe(s):
     elif s.shape in ('BOX', 'SLOT'):
         size = "%.2f × %.2f" % (s.size, s.length)
     else:
-        size = "%s at %.0f%%" % (s.custom_shape.name if s.custom_shape else "no shape",
-                                 s.custom_scale)
+        return "%s %s at %.0f%%, %s into the surface, turned %.0f°" % (
+            "Cut" if s.operation == 'CUT' else "Add",
+            s.custom_shape.name if s.custom_shape else "no shape", s.custom_scale,
+            lead_label(s).lower(), math.degrees(s.spin))
     return "%s %s mm, %.2f %s, turned %.0f°" % (
         "Cut" if s.operation == 'CUT' else "Add", size, s.depth,
         "deep" if s.operation == 'CUT' else "high", math.degrees(s.spin))
@@ -695,8 +771,16 @@ def _over_ui(area, event):
     return False
 
 
+def _mouse_ray(region, rv3d, x, y):
+    """World (origin, direction) under window coordinates x, y."""
+    co = (x - region.x, y - region.y)
+    return (view3d_utils.region_2d_to_origin_3d(region, rv3d, co),
+            view3d_utils.region_2d_to_vector_3d(region, rv3d, co))
+
+
 HELP = ("Click: place  •  Ctrl+Wheel: size  •  Shift+Wheel: turn  •  Alt+Wheel: depth  •  "
-        "Shift+Alt+D: pause for settings  •  Tab: cut/add  •  Backspace: remove last  •  Esc / Right-click / Enter: done")
+        "F: brush side in  •  E: pick brush face  •  Shift+Alt+D: settings  •  "
+        "Tab: cut/add  •  Backspace: remove last  •  Esc / Right-click / Enter: done")
 
 
 class DOTSBENCH_OT_stamp(bpy.types.Operator):
@@ -707,14 +791,23 @@ class DOTSBENCH_OT_stamp(bpy.types.Operator):
 
     @classmethod
     def poll(cls, context):
-        return context.area is not None and context.area.type == 'VIEW_3D' \
-            and get_target(context) is not None and context.mode == 'OBJECT'
+        if context.area is None or context.area.type != 'VIEW_3D' or context.mode != 'OBJECT':
+            return False
+        if get_target(context) is None:
+            s = settings(context)
+            if is_brush(context, s.target or context.active_object):
+                cls.poll_message_set("The selected object is the brush shape: set "
+                                     "Stamp Onto to the model")
+            else:
+                cls.poll_message_set("Select the model, or set Stamp Onto")
+            return False
+        return True
 
     def invoke(self, context, event):
         target = get_target(context)
         s = settings(context)
         if s.shape == 'CUSTOM' and (s.custom_shape is None or s.custom_shape.type != 'MESH'):
-            self.report({'ERROR'}, "Pick a Shape Object for the custom shape")
+            self.report({'ERROR'}, "Choose a Brush Shape for the custom shape")
             return {'CANCELLED'}
         self.area = context.area
         self.region = next((r for r in context.area.regions if r.type == 'WINDOW'), None)
@@ -725,21 +818,25 @@ class DOTSBENCH_OT_stamp(bpy.types.Operator):
         self.timer = context.window_manager.event_timer_add(0.1, window=context.window)
         self.mouse = None
         self.still = 0  # timer ticks since the mouse last moved
+        self.picking = False  # E: the next click picks a face of the brush
         self._status(context)
         context.window_manager.modal_handler_add(self)
         return {'RUNNING_MODAL'}
 
     def _status(self, context):
         s = settings(context)
-        self.area.header_text_set("Stamp on %s: %s" % (self.session.target.name, describe(s)))
+        if self.picking:
+            self.area.header_text_set("Click the face of %s that goes into the model  •  "
+                                      "Esc: back to stamping" % s.custom_shape.name)
+        else:
+            self.area.header_text_set("Stamp on %s: %s" % (self.session.target.name,
+                                                           describe(s)))
         context.workspace.status_text_set(HELP)
 
     def _hover(self, context, preview):
         if self.mouse is None:
             return
-        co = (self.mouse[0] - self.region.x, self.mouse[1] - self.region.y)
-        origin = view3d_utils.region_2d_to_origin_3d(self.region, self.rv3d, co)
-        direction = view3d_utils.region_2d_to_vector_3d(self.region, self.rv3d, co)
+        origin, direction = _mouse_ray(self.region, self.rv3d, *self.mouse)
         self.session.hover(origin, direction, preview)
 
     def _end(self, context):
@@ -785,10 +882,29 @@ class DOTSBENCH_OT_stamp(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.value != 'PRESS':
             return {'RUNNING_MODAL'}
+        if self.picking:
+            if event.type == 'LEFTMOUSE':
+                ray = _mouse_ray(self.region, self.rv3d, event.mouse_x, event.mouse_y)
+                if pick_face(context, *ray):
+                    self.picking = False
+                    self.session.sync()
+                    self.report({'INFO'}, "That face now goes into the model")
+                else:
+                    self.report({'WARNING'}, "Not over %s: click a face of the brush shape"
+                                % settings(context).custom_shape.name)
+            elif event.type in {'ESC', 'RIGHTMOUSE', 'E'}:
+                self.picking = False
+            self._status(context)
+            return {'RUNNING_MODAL'}
+        if event.type == 'E' and not (event.ctrl or event.alt or event.shift or event.oskey):
+            if settings(context).shape == 'CUSTOM':
+                self.picking = True
+                self._status(context)
+            return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE':
             if self.session.place() is None:
                 self.report({'WARNING'}, "Not over %s: stamps go on that model (pick "
-                            "another in the Model field)" % self.session.target.name)
+                            "another in the Stamp Onto field)" % self.session.target.name)
             return {'RUNNING_MODAL'}
         if is_hotkey(event):
             # Pause: a pop-up can't share the mouse with this tool, so end
@@ -797,6 +913,13 @@ class DOTSBENCH_OT_stamp(bpy.types.Operator):
             self._end(context)
             _open_later(context.window, self.area, self.region)
             return {'FINISHED'}
+        if event.type == 'F' and not (event.ctrl or event.alt or event.oskey):
+            s = settings(context)
+            if s.shape == 'CUSTOM':
+                next_lead(s, -1 if event.shift else 1)
+                self.session.sync()
+                self._status(context)
+            return {'RUNNING_MODAL'}
         if event.type == 'TAB':
             s = settings(context)
             s.operation = 'ADD' if s.operation == 'CUT' else 'CUT'
@@ -824,6 +947,83 @@ def _open_later(window, area, region):
     bpy.app.timers.register(go, first_interval=0.01)
 
 
+def pick_face(context, origin, direction):
+    """Point Into Surface at the face of the brush shape under a world ray.
+    Returns True on a hit."""
+    s = settings(context)
+    src = s.custom_shape
+    if src is None or src.type != 'MESH':
+        return False
+    inv = src.matrix_world.inverted_safe()
+    o = inv @ Vector(origin)
+    d = (inv.to_3x3() @ Vector(direction)).normalized()
+    hit, _loc, normal, _index = src.ray_cast(o, d)
+    if not hit:
+        return False
+    s.custom_face_normal = normal.normalized()
+    s.custom_lead = 'FACE'
+    return True
+
+
+class DOTSBENCH_OT_stamp_pick_face(bpy.types.Operator):
+    """Click the face of the brush shape that should go into the model"""
+    bl_idname = "dots_bench.stamp_pick_face"
+    bl_label = "Pick Face"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        s = settings(context)
+        if s.custom_shape is None:
+            cls.poll_message_set("Choose a Brush Shape first")
+            return False
+        return context.mode == 'OBJECT'
+
+    def invoke(self, context, event):
+        area, region = None, None
+        if context.area is not None and context.area.type == 'VIEW_3D':
+            area = context.area
+        else:
+            area = next((a for a in context.window.screen.areas if a.type == 'VIEW_3D'), None)
+        if area is not None:
+            region = next((r for r in area.regions if r.type == 'WINDOW'), None)
+        if region is None:
+            self.report({'ERROR'}, "Needs a 3D Viewport")
+            return {'CANCELLED'}
+        self.area, self.region = area, region
+        self.rv3d = area.spaces.active.region_3d
+        src = settings(context).custom_shape
+        area.header_text_set("Click the face of %s that goes into the model  •  "
+                             "Esc: cancel" % src.name)
+        context.window_manager.modal_handler_add(self)
+        return {'RUNNING_MODAL'}
+
+    def _done(self, context):
+        self.area.header_text_set(None)
+        self.area.tag_redraw()
+
+    def modal(self, context, event):
+        if event.type.startswith('NDOF') or event.type in NAV_EVENTS or \
+                event.type in {'MOUSEMOVE', 'INBETWEEN_MOUSEMOVE', 'WHEELUPMOUSE',
+                               'WHEELDOWNMOUSE'} or _over_ui(self.area, event):
+            return {'PASS_THROUGH'}
+        if event.value != 'PRESS':
+            return {'RUNNING_MODAL'}
+        if event.type == 'LEFTMOUSE':
+            if not pick_face(context, *_mouse_ray(self.region, self.rv3d, event.mouse_x,
+                                                  event.mouse_y)):
+                self.report({'WARNING'}, "Not over %s: click a face of the brush shape"
+                            % settings(context).custom_shape.name)
+                return {'RUNNING_MODAL'}
+            self.report({'INFO'}, "That face now goes into the model")
+            self._done(context)
+            return {'FINISHED'}
+        if event.type in {'ESC', 'RIGHTMOUSE'}:
+            self._done(context)
+            return {'CANCELLED'}
+        return {'RUNNING_MODAL'}
+
+
 def _leave_edit_mode(context, target):
     if context.mode != 'OBJECT':
         target.update_from_editmode()
@@ -844,7 +1044,7 @@ class DOTSBENCH_OT_stamp_fill(bpy.types.Operator):
         s = settings(context)
         target = get_target(context)
         if s.shape == 'CUSTOM' and (s.custom_shape is None or s.custom_shape.type != 'MESH'):
-            self.report({'ERROR'}, "Pick a Shape Object for the custom shape")
+            self.report({'ERROR'}, "Choose a Brush Shape for the custom shape")
             return {'CANCELLED'}
         _leave_edit_mode(context, target)
         k = mm_to_bu(context)
@@ -985,8 +1185,14 @@ class DOTSBENCH_PT_stamp(BenchPanel, bpy.types.Panel):
         col.prop(s, "target")
         target = get_target(context)
         if s.target is None:
-            col.label(text="Using: %s" % (target.name if target else "nothing selected"),
-                      icon='INFO')
+            if target is None and is_brush(context, context.active_object):
+                sub = col.column(align=True)
+                sub.alert = True
+                sub.label(text="Selected object is the brush shape:", icon='ERROR')
+                sub.label(text="set Stamp Onto to the model.")
+            else:
+                col.label(text="Stamp onto: %s" % (target.name if target else
+                                                   "nothing selected"), icon='INFO')
 
         draw_stamp_settings(layout, context)
 
@@ -996,6 +1202,9 @@ class DOTSBENCH_PT_stamp(BenchPanel, bpy.types.Panel):
         col = layout.column(align=True)
         col.label(text="Click to place, Esc when done.")
         col.label(text="Ctrl / Shift / Alt + Wheel: size, turn, depth.")
+        if s.shape == 'CUSTOM':
+            col.label(text="F: next brush side into the surface.")
+            col.label(text="E, then click the brush: that face goes in.")
         col.label(text="Shift + Alt + D: pause, settings at the mouse.")
         col.label(text="Stamps are exact size: scale the model first.")
 
@@ -1054,6 +1263,7 @@ classes = (
     DOTSBENCH_OT_stamp_apply,
     DOTSBENCH_OT_stamp_clear,
     DOTSBENCH_OT_stamp_select,
+    DOTSBENCH_OT_stamp_pick_face,
     DOTSBENCH_PT_stamp,
     DOTSBENCH_PT_stamp_fill,
 )

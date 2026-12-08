@@ -262,13 +262,20 @@ yourself (an air hole for an orchid pot, a logo, a socket). It's on the
 **Dot's Bench** tab, under **Stamp & Cut**.
 
 1. **Size the model first.** Stamps are made at their real size.
-2. Choose **Cut** or **Add** and a shape:
+2. **Stamp Onto** is the model that gets cut or added to; left empty, it's
+   the selected object. Choose **Cut** or **Add** and a shape:
    * **Round** (Size is the diameter), **Rectangle**, **Slot** or **Hexagon**
      (Size is across the flats). Round shapes are circumscribed, so a hole is
      never smaller than the size shown.
-   * **Custom:** any mesh object, at its real size times *Scale*. Model it
-     with +Z pointing out of the surface. It is centred on the point you
-     click, with its top just above the surface.
+   * **Custom:** any mesh object as the **Brush Shape**, at its real size
+     times *Scale*, turned the way it sits in the scene. **Into Surface**
+     says which side of it goes into the model: *Bottom* (the default),
+     *Top*, *Front*, *Back*, *Left*, *Right*, or a face you pick with the
+     eyedropper (or **E** while stamping). No need to remodel or rotate the
+     shape. It is centred on the point you click. A cut goes in that side
+     first, its far end just above the surface; an add stands on that
+     side, just sunk in. The brush shape can't also be the model: if it's the
+     selected object, set **Stamp Onto**.
 3. **Depth** is how far a cut goes in (more than the wall for a hole right
    through), or how high an added shape stands. **Overlap** reaches a little
    the other way, so the cut is clean on curved surfaces. **Facing:**
@@ -283,6 +290,8 @@ yourself (an air hole for an orchid pot, a logo, a socket). It's on the
    | Shift + Wheel | turn 15° |
    | Alt + Wheel | depth ± 0.5 mm |
    | Shift + Alt + D | pause and open Stamp Settings at the mouse (type exact values, then **Stamp** carries on) |
+   | F / Shift + F | next / previous side of a custom shape into the surface |
+   | E, then click the brush shape | that face goes into the surface |
    | Tab | switch Cut / Add |
    | Backspace | remove the last stamp |
    | Esc, right-click, Enter | done |
