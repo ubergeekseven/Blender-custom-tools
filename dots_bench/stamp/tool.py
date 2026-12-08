@@ -323,13 +323,20 @@ def stamps_of(target, op=None):
     return out
 
 
+# Watertight results by mesh: kept here, not on the mesh, because the panel
+# asks while it draws and Blender forbids changing data then.
+_watertight = {}
+
+
 def is_watertight(obj):
-    """Every edge has exactly two faces. Cached on the mesh by its size."""
+    """Every edge has exactly two faces. Remembered per mesh until its
+    vertex, edge or face count changes."""
     me = obj.data
-    sig = [len(me.vertices), len(me.edges), len(me.polygons)]
-    cached = me.get("ps_watertight")
-    if cached is not None and list(cached)[:3] == sig:
-        return bool(cached[3])
+    sig = (len(me.vertices), len(me.edges), len(me.polygons))
+    key = me.as_pointer()
+    cached = _watertight.get(key)
+    if cached is not None and cached[0] == sig:
+        return cached[1]
     if not me.edges:
         result = False
     else:
@@ -337,7 +344,9 @@ def is_watertight(obj):
         me.loops.foreach_get("edge_index", edge_of_loop)
         uses = np.bincount(edge_of_loop, minlength=len(me.edges))
         result = bool(np.all(uses == 2))
-    me["ps_watertight"] = sig + [int(result)]
+    if len(_watertight) > 256:
+        _watertight.clear()
+    _watertight[key] = (sig, result)
     return result
 
 
@@ -778,7 +787,8 @@ class DOTSBENCH_OT_stamp(bpy.types.Operator):
             return {'RUNNING_MODAL'}
         if event.type == 'LEFTMOUSE':
             if self.session.place() is None:
-                self.report({'WARNING'}, "Not over the model")
+                self.report({'WARNING'}, "Not over %s: stamps go on that model (pick "
+                            "another in the Model field)" % self.session.target.name)
             return {'RUNNING_MODAL'}
         if is_hotkey(event):
             # Pause: a pop-up can't share the mouse with this tool, so end

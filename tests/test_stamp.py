@@ -374,6 +374,8 @@ def test_auto_solver_needs_watertight():
     assert stamp.is_watertight(box)
     assert stamp.pick_solver(box, 'AUTO') == 'MANIFOLD'
     assert stamp.pick_solver(box, 'EXACT') == 'EXACT'
+    # The panel asks while drawing, when Blender forbids writing to data.
+    assert "ps_watertight" not in box.data and "ps_watertight" not in sheet.data
 
 
 def test_operators_and_panels():
