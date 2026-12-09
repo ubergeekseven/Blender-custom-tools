@@ -276,6 +276,33 @@ class MoldSettings(bpy.types.PropertyGroup):
         description="Diameter of the hole the skin's silicone is poured in through (mm)")
     show_shell_steps: BoolProperty(name="How to Make It", default=False)
 
+    # Printed mold for concrete and plaster.
+    pm_pour: EnumProperty(
+        name="Pour",
+        items=[('OPEN_TOP', "Open Top", "The master's top is the face you pour into: "
+                "stepping stones, tiles, planters"),
+               ('FUNNEL', "Funnel", "A closed mold, filled through a funnel at the highest "
+                "point, with vents at the other air traps")],
+        default='OPEN_TOP')
+    sprue_d: FloatProperty(name="Sprue", default=20.0, min=4.0, soft_max=60.0, precision=1,
+                           description="Diameter of the channel from the funnel (mm)")
+    funnel_d: FloatProperty(name="Funnel", default=50.0, min=10.0, soft_max=150.0,
+                            precision=1, description="Diameter of the funnel's mouth (mm)")
+    core_mode: EnumProperty(
+        name="Core",
+        items=[('NONE', "None", "A solid cast"),
+               ('AUTO', "From Opening", "Fill the inside of a hollow master (a planter, a "
+                "vase) from its opening at the top"),
+               ('PICK', "Pick Object", "Use an object you modelled as the core")],
+        default='NONE')
+    core_object: PointerProperty(name="Core Object", type=bpy.types.Object,
+                                 description="The object to use as the core")
+    core_arms: IntProperty(
+        name="Arms", default=3, min=0, max=8,
+        description="Arms from the core that bolt to a flange round the top, so it can't "
+        "move or float up in the wet mix")
+    show_printed_steps: BoolProperty(name="How to Pour", default=False)
+
     # Printer.
     printer: EnumProperty(
         name="Printer",
@@ -301,6 +328,9 @@ class MoldSettings(bpy.types.PropertyGroup):
     box_for: StringProperty(default="", options={'HIDDEN'})
     shell_skin: FloatProperty(default=-1.0, options={'HIDDEN'})
     shell_for: StringProperty(default="", options={'HIDDEN'})
+    printed_for: StringProperty(default="", options={'HIDDEN'})
+    printed_cast: FloatProperty(default=-1.0, options={'HIDDEN'})
+    printed_problems: StringProperty(default="", options={'HIDDEN'})
 
 
 def settings(context):

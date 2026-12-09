@@ -1,5 +1,5 @@
 """Mold Making sidebar panels, in the order the work goes: master, direction,
-parting, silicone box, skin and shell, amounts, printer and export."""
+parting, silicone box, skin and shell, printed mold, amounts, printer and export."""
 
 import bpy
 
@@ -273,6 +273,92 @@ class DOTSBENCH_PT_mold_shell(_Sub, bpy.types.Panel):
                 col.label(text=line)
 
 
+PRINTED_STEPS = (
+    "1. Bolt the pieces together; nuts go",
+    "   in the pockets under each flange.",
+    "2. Coat the inside with release (oil,",
+    "   wax or form release).",
+    "3. Core: set it in, bolt its arms to",
+    "   the top flange so it can't float.",
+    "4. Pour in layers, tapping the sides",
+    "   to bring the air out.",
+    "5. Once set, unbolt; pull the core",
+    "   up and each piece off its way.",
+)
+
+
+class DOTSBENCH_PT_mold_printed(_Sub, bpy.types.Panel):
+    bl_label = "Printed Mold (Concrete, Plaster)"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        from .build import can_offset
+        from .pmold import printed_pieces
+        from .ops import plan_objects
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        if not can_offset():
+            layout.label(text="Needs Blender 5.1 or newer", icon='ERROR')
+            return
+        planes = len(plan_objects(master, 'PARTING_PLANE'))
+        curved = len(plan_objects(master, 'PARTING_SURFACE'))
+        col = layout.column(align=True)
+        col.label(text="Splits at %d plane%s%s" % (planes, "" if planes == 1 else "s",
+                                                   " and the curved parting" if curved else ""))
+        col.operator("dots_bench.mold_fit_bed", icon='MOD_ARRAY')
+        layout.prop(s, "pm_pour", expand=True)
+        if s.pm_pour == 'FUNNEL':
+            row = layout.row(align=True)
+            row.prop(s, "sprue_d")
+            row.prop(s, "funnel_d")
+            layout.prop(s, "vent_d")
+        else:
+            layout.prop(s, "core_mode")
+            if s.core_mode == 'PICK':
+                layout.prop(s, "core_object", text="")
+            if s.core_mode != 'NONE':
+                layout.prop(s, "core_arms")
+        col = layout.column(align=True)
+        col.prop(s, "box_shell")
+        row = col.row(align=True)
+        row.prop(s, "rib_height")
+        row.prop(s, "rib_spacing", text="Every")
+        col = layout.column(align=True)
+        col.prop(s, "flange_w")
+        col.prop(s, "flange_t")
+        row = col.row(align=True)
+        row.prop(s, "bolt_count")
+        row.prop(s, "bolt_size", text="")
+        layout.prop(s, "min_draft")
+        row = layout.row(align=True)
+        row.scale_y = 1.3
+        row.operator("dots_bench.mold_build_printed", icon='MOD_BUILD')
+        pieces = printed_pieces(master)
+        if pieces:
+            row.operator("dots_bench.mold_clear_printed", text="", icon='X')
+        if pieces and s.printed_for == master.name:
+            if s.printed_problems:
+                col = layout.column(align=True)
+                col.alert = True
+                for p in s.printed_problems.split("; "):
+                    col.label(text=p, icon='ERROR')
+            else:
+                layout.label(text="Every piece comes off cleanly", icon='CHECKMARK')
+            if s.printed_cast >= 0:
+                _draw_needs(layout, "One cast (%s)" % material_info(
+                    'CAST', s.cast_material)[0].lower(), calc.cast_needs(s, s.printed_cast),
+                    s.cast_part_a, s.cast_part_b)
+            layout.label(text="%d pieces to print: select, then" % len(pieces))
+            layout.label(text="Printer & Export.")
+        layout.prop(s, "show_printed_steps", icon='HELP')
+        if s.show_printed_steps:
+            col = layout.box().column(align=True)
+            col.scale_y = 0.8
+            for line in PRINTED_STEPS:
+                col.label(text=line)
+
+
 def _draw_note(layout, note):
     """A material's note, broken into short lines for the sidebar."""
     if note.startswith("Smooth-On data: "):
@@ -390,7 +476,8 @@ class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
 
 classes = (DOTSBENCH_PT_mold, DOTSBENCH_PT_mold_direction, DOTSBENCH_PT_mold_parting,
            DOTSBENCH_PT_mold_box,
-           DOTSBENCH_PT_mold_shell, DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
+           DOTSBENCH_PT_mold_shell,
+           DOTSBENCH_PT_mold_printed, DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
 
 
 def register():

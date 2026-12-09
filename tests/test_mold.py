@@ -352,8 +352,8 @@ def test_panels_draw():
     from dots_bench.mold import panels
     obj = frustum(10.0, 8.0)
     s = ctx.scene.dots_bench_mold
-    for opens in ('ONE', 'TWO'):
-        s.opens = opens
+    for opens, pour, core in (('ONE', 'OPEN_TOP', 'AUTO'), ('TWO', 'FUNNEL', 'PICK')):
+        s.opens, s.pm_pour, s.core_mode = opens, pour, core
         for show in (False, True):
             s.show_mix = show
             for panel in panels.classes:
@@ -603,6 +603,128 @@ def test_shell_follows_a_curved_parting():
     assert all(box.is_closed(o) for o in parts.values())
     lo, _hi = _bounds(parts['SHELL_TOP'])
     close(lo[2], -3.0, 0.1)
+
+
+def _planter(ctx):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=64, radius1=40, radius2=50, depth=60)
+    obj = link("Planter", bm)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=64, radius1=33, radius2=43, depth=60,
+                          matrix=Matrix.Translation((0, 0, 8)))
+    inner = link("Inner", bm)
+    from dots_bench.core.geometry import apply_booleans
+    apply_booleans(ctx, obj, [('DIFFERENCE', inner)])
+    bpy.data.objects.remove(inner)
+    for o in ctx.selected_objects:
+        o.select_set(False)
+    ctx.view_layer.objects.active = obj
+    obj.select_set(True)
+    return obj
+
+
+def _printed(obj):
+    from dots_bench.mold import pmold
+    out = {}
+    for o in pmold.printed_pieces(obj):
+        out.setdefault(o[pmold.PART], []).append(o)
+    return out
+
+
+def test_planter_mold_with_core():
+    ctx = reset()
+    if not build.can_offset():
+        return
+    from dots_bench.mold import box
+    obj = _planter(ctx)
+    s = ctx.scene.dots_bench_mold
+    s.pm_pour, s.core_mode, s.core_arms = 'OPEN_TOP', 'AUTO', 3
+    assert bpy.ops.dots_bench.mold_add_plane(axis='0') == {'FINISHED'}
+    ctx.view_layer.objects.active = obj
+    assert bpy.ops.dots_bench.mold_build_printed() == {'FINISHED'}
+    assert s.printed_problems == "", s.printed_problems
+    parts = _printed(obj)
+    assert len(parts['MOLD_PIECE']) == 2 and len(parts['CORE']) == 1, parts
+    for o in parts['MOLD_PIECE'] + parts['CORE']:
+        assert box.is_closed(o), o.name
+        assert o["locks"] < 0.005, (o.name, o["locks"])
+    # Nothing of the mold above the open top, except the core's arms.
+    for o in parts['MOLD_PIECE']:
+        assert _bounds(o)[1][2] <= 30.0 + 1e-3
+    # The core fills the inside, from the floor to the top.
+    r1, r2, h = 33.0, 33.0 + 10.0 * 52 / 60, 52.0
+    inside = math.pi * h / 3 * (r1 * r1 + r1 * r2 + r2 * r2)
+    core = parts['CORE'][0]
+    vol = calc.mesh_volume(core.data)
+    assert inside * 0.98 < vol < inside * 1.25, (vol, inside)
+    lo, hi = _bounds(core)
+    close(lo[2], -22.0, 0.05)
+    assert hi[2] > 30.0   # the arms
+    close(s.printed_cast, calc.world_volume(ctx, obj), 1.0)
+
+
+def test_printed_mold_flags_a_piece_that_locks():
+    ctx = reset()
+    if not build.can_offset():
+        return
+    obj = link("Ball", sphere(20.0))
+    s = ctx.scene.dots_bench_mold
+    s.pm_pour, s.rib_height = 'FUNNEL', 0.0
+    ops.add_parting_plane(ctx, obj, 2, 8.0)   # above the widest outline
+    assert bpy.ops.dots_bench.mold_build_printed() == {'FINISHED'}
+    assert "locks" in s.printed_problems, s.printed_problems
+    from dots_bench.mold import pmold
+    below = [o for o in pmold.printed_pieces(obj) if list(o[pmold.SIDES]) == [-1]][0]
+    assert below["locks"] > 0.05
+
+
+def test_funnel_mold_halves_keys_and_bolts():
+    ctx = reset()
+    if not build.can_offset():
+        return
+    from dots_bench.mold import box, pmold
+    bm = sphere(20.0, at=(150.0, 0.0, 0.0))
+    obj = link("Ball", bm)
+    s = ctx.scene.dots_bench_mold
+    s.pm_pour, s.bolt_count, s.rib_height = 'FUNNEL', 4, 5.0
+    assert bpy.ops.dots_bench.mold_build_printed() == {'FINISHED'}
+    assert s.printed_problems == "", s.printed_problems
+    pieces = pmold.printed_pieces(obj)
+    assert len(pieces) == 2
+    top = [o for o in pieces if list(o[pmold.SIDES]) == [1]][0]
+    bottom = [o for o in pieces if list(o[pmold.SIDES]) == [-1]][0]
+    for o in pieces:
+        assert box.is_closed(o)
+    lo, hi = _bounds(top)
+    assert hi[2] > 20 + 3 + 5 + 10   # the funnel
+    rk = min(max(4.0, 3.2 + 1.5) * 0.8, 14.0 * 0.25)
+    close(lo[2], -rk, 0.1)             # key balls stand below the seam
+    blo, bhi = _bounds(bottom)
+    close(bhi[2], 0.0, 1e-3)
+    close(blo[0], 150 - 20 - 3 - 14, 1.5)   # the flange
+
+
+def test_fit_bed_adds_planes():
+    ctx = reset()
+    obj = cube("Big", 300.0)
+    b = ctx.scene.dots_bench
+    b.bed_x = b.bed_y = b.bed_z = 256.0
+    assert bpy.ops.dots_bench.mold_fit_bed() == {'FINISHED'}
+    planes = ops.plan_objects(obj, 'PARTING_PLANE')
+    assert len(planes) >= 2, planes
+    from dots_bench.mold.box import plane_normal
+    assert all(abs(plane_normal(p).length - 1) < 1e-6 for p in planes)
+
+
+def test_two_part_box_uses_a_level_plane():
+    ctx = reset()
+    obj = link("Master", sphere(10.0))
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_shape, s.add_spout = 'TWO_PART', 'RECT', False
+    ops.add_parting_plane(ctx, obj, 2, 2.0)
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    board = _pieces(obj)['BOARD']
+    close(_bounds(board)[1][2], 2.0, 1e-3)
 
 
 def main():

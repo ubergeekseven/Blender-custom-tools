@@ -15,7 +15,8 @@ pieces. (It used to be called Print Splitter.)
 * **Mold Making:** check a master for undercuts and air traps, find the way
   it comes out, lay out the parting, work out how much silicone,
   plaster or concrete to mix, and build the printed parts of a silicone
-  mold: a box to pour it in, or a hard shell round a silicone skin.
+  mold (a box to pour it in, or a hard shell round a silicone skin) or a
+  printed mold to pour concrete or plaster straight into.
 * **Export:** 3MF or STL at true millimetre size for the slicer.
 * **My Library:** your own printers, materials, default settings and stamps,
   kept in a folder you choose. Use a synced folder and every computer has
@@ -328,9 +329,9 @@ to make it watertight, or turn *Live Result* off while you place stamps.
 ## Mold Making
 
 Everything you decide before a mold gets made, then the printed parts of a
-silicone mold: a box to pour it in, or a hard shell round a thin skin. More
-mold types (printed molds for concrete and plaster, slip and wax) come
-next. It's on the **Dot's Bench** tab under **Mold
+silicone mold (a box to pour it in, or a hard shell round a thin skin), or
+a printed mold that concrete or plaster goes straight into. Slip casting and
+wax come next. It's on the **Dot's Bench** tab under **Mold
 Making**, and in the pie menu. Work down the panel:
 
 1. **Master.** Select the model (or pick it in **Master**). The panel shows
@@ -394,7 +395,25 @@ Making**, and in the pie menu. Work down the panel:
    Cut the skin along the seam to take the master out. The panel shows the
    silicone for the skin and **How to Make It** lists the steps. It warns
    when the shell grips undercuts that the skin has to flex out of.
-6. **Materials & Amounts.** Pick the mold material and the cast material.
+6. **Printed Mold (Concrete, Plaster).** A printed wall round the master,
+   stiffened by ribs, that splits along every parting plane (level, upright
+   or tilted) and the curved parting. Each parting gets a flange with bolts
+   (nuts in pockets underneath) and round keys that line the pieces up.
+   **Add Planes to Fit Bed** adds parting planes until every piece fits
+   your printer's bed.
+   * **Open Top**: the master's top is the face you pour into (stepping
+     stones, tiles, planters). For a hollow cast, **Core** fills the inside:
+     **From Opening** works it out from the opening at the top, or **Pick
+     Object** uses one you modelled. Its **Arms** bolt to a flange round the
+     top so it can't move or float up in the wet mix.
+   * **Funnel**: a closed mold filled through a funnel at the highest point,
+     with vents at the other air traps.
+
+   Every piece is checked against **Min Draft**: it has to pull straight
+   off the cast, away from its partings. Any that can't, or that are too
+   big for the bed, are listed in red. The panel shows how much to mix for
+   one cast.
+7. **Materials & Amounts.** Pick the mold material and the cast material.
    Smooth-On's Dragon Skin (10 Fast, 10 Medium, 20, 30), Sorta-Clear (18,
    37, 40), Mold Star (15 Slow, 30), Rebound 25, Ecoflex 00-30 and OOMOO 30
    come with the numbers from Smooth-On's data pages, and the panel shows
@@ -407,14 +426,14 @@ Making**, and in the pie menu. Work down the panel:
    to put in your own data sheet's density, ratio, shrinkage and price: the
    presets are typical numbers, not your product's. Slip shrinks as it
    dries, so the panel tells you what to scale the master to.
-7. **Printer & Export.** Pick your printer (Bambu H2D, H2C, H3C, X1 Carbon, A1 mini,
+8. **Printer & Export.** Pick your printer (Bambu H2D, H2C, H3C, X1 Carbon, A1 mini,
    Elegoo Mars 2 Pro, or Custom). It fills in the bed size, and it's the
    same printer and bed as in Split and Scale & Fit, so you set it once.
    FDM and resin each keep their own fit gap and minimum wall. **Export Mold Pieces** writes the selected pieces as
    one 3MF or an STL each, each laid on its biggest flat face, and warns
    about any piece too big for the bed.
 
-All the plan objects (draft map, markers, partings, box and shell pieces) go in a **Mold Plans**
+All the plan objects (draft map, markers, partings, box, shell and mold pieces) go in a **Mold Plans**
 collection, one per master, and are never treated as the master.
 
 The undercut check, air traps, curved parting and amounts are adapted from

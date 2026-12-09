@@ -66,6 +66,20 @@ class Footprint:
                 if not covered[i, j] and \
                         m.bvh.ray_cast(Vector((xs[i], ys[j], top)), down)[0] is not None:
                     covered[i, j] = True
+        self._distances(covered, xs, ys)
+
+    @classmethod
+    def from_mask(cls, covered, x0, y0, cell):
+        """Distances from the True nodes of a grid mask."""
+        self = cls.__new__(cls)
+        self.cell, self.x0, self.y0 = float(cell), float(x0), float(y0)
+        nx, ny = covered.shape
+        self._distances(covered, self.x0 + np.arange(nx) * self.cell,
+                        self.y0 + np.arange(ny) * self.cell)
+        return self
+
+    def _distances(self, covered, xs, ys):
+        nx, ny = covered.shape
         p = np.pad(covered, 1)
         edge = covered & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
         bx, by = np.nonzero(edge)
@@ -91,14 +105,17 @@ class Footprint:
         best = max(loops, key=lambda lp: abs(loop_area(lp)))
         return best if loop_area(best) > 0 else best[::-1]
 
-    def spots(self, level, count, keep_off):
+    def spots(self, level, count, keep_off, keep=None):
         """``count`` points about ``level`` from the master, spread out, at
-        least ``keep_off`` from the master and from ``level * 2``."""
+        least ``keep_off`` from the master and from ``level * 2``, and where
+        ``keep(x, y)`` says yes."""
         if count <= 0:
             return []
         ok = (np.abs(self.d - level) <= self.cell * 0.75)
         ok &= (self.d >= keep_off) & (self.d <= 2 * level - keep_off)
         ij = np.argwhere(ok)
+        if keep is not None:
+            ij = np.array([p for p in ij if keep(*self.point(*p))]).reshape(-1, 2)
         if not len(ij):
             return []
         pts = np.stack([self.point(i, j) for i, j in ij])
@@ -247,11 +264,16 @@ def is_closed(obj):
 # The box
 # --------------------------------------------------------------------------
 
+def plane_normal(obj):
+    """World normal of a parting plane: its local Z."""
+    n = obj.matrix_world.to_3x3() @ Vector((0.0, 0.0, 1.0))
+    return n.normalized() if n.length > 0 else n
+
+
 def find_parting(context, master, m):
     """(kind, height or surface, name) of the parting the two-part box
     uses: the curved surface, a level parting plane, or the widest outline."""
     from .ops import plan_objects
-    from ..split.ops_split import cut_normal_world
     for obj in plan_objects(master, 'PARTING_SURFACE'):
         info = obj.get(parting.GRID_KEY)
         if info is not None and int(info[0]) == 2:
@@ -259,7 +281,7 @@ def find_parting(context, master, m):
             if surface is not None:
                 return 'CURVED', surface, obj.name
     for obj in plan_objects(master, 'PARTING_PLANE'):
-        if abs(cut_normal_world(obj).z) > 0.999:
+        if abs(plane_normal(obj).z) > 0.999:
             return 'FLAT', float(obj.matrix_world.translation.z), obj.name
     return 'FLAT', analysis.parting_height(m, (0.0, 0.0, 1.0)), None
 
