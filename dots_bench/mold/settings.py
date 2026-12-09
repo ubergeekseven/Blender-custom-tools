@@ -241,6 +241,41 @@ class MoldSettings(bpy.types.PropertyGroup):
         description="Diameter of the vents (mm)")
     show_box_steps: BoolProperty(name="How to Pour", default=False)
 
+    # Skin and hard shell (mother mold).
+    skin_method: EnumProperty(
+        name="Skin",
+        items=[('POURED', "Poured", "The shell closes round the master, which hangs from a "
+                "printed stem; silicone is poured into the gap"),
+               ('BRUSHED', "Brushed", "Brush the skin on the master, then press the shell "
+                "halves on over the last, thickened coat")],
+        default='POURED')
+    flange_w: FloatProperty(
+        name="Flange", default=14.0, min=4.0, soft_max=40.0, precision=1,
+        description="How far the flanges reach out from the shell, for the bolts (mm)")
+    flange_t: FloatProperty(
+        name="Flange Thickness", default=4.0, min=1.0, soft_max=15.0, precision=1,
+        description="Thickness of each half's flange (mm); at least the nut plus 1.5 mm")
+    bolt_size: EnumProperty(
+        name="Bolts", items=[(b, b, "%s bolts and nuts" % b) for b in ('M3', 'M4', 'M5', 'M6')],
+        default='M4')
+    bolt_count: IntProperty(name="Bolts", default=6, min=0, max=24,
+                            description="Bolts through the flanges")
+    lug_count: IntProperty(
+        name="Lugs", default=6, min=0, max=30,
+        description="Round pockets inside the shell; the silicone fills them and the "
+        "skin's lugs lock it into the shell")
+    lug_size: FloatProperty(name="Lug Size", default=8.0, min=2.0, soft_max=30.0, precision=1,
+                            description="Diameter of the lugs (mm)")
+    rib_height: FloatProperty(
+        name="Ribs", default=5.0, min=0.0, soft_max=20.0, precision=1,
+        description="How far the stiffening ribs stand out of the shell (mm). 0: no ribs")
+    rib_spacing: FloatProperty(name="Rib Spacing", default=40.0, min=5.0, soft_max=200.0,
+                               precision=0, description="Distance between ribs (mm)")
+    skin_pour_d: FloatProperty(
+        name="Pour Hole", default=10.0, min=3.0, soft_max=30.0, precision=1,
+        description="Diameter of the hole the skin's silicone is poured in through (mm)")
+    show_shell_steps: BoolProperty(name="How to Make It", default=False)
+
     # Printer.
     printer: EnumProperty(
         name="Printer",
@@ -264,6 +299,8 @@ class MoldSettings(bpy.types.PropertyGroup):
     box_silicone: FloatProperty(default=-1.0, options={'HIDDEN'})
     box_first: FloatProperty(default=-1.0, options={'HIDDEN'})
     box_for: StringProperty(default="", options={'HIDDEN'})
+    shell_skin: FloatProperty(default=-1.0, options={'HIDDEN'})
+    shell_for: StringProperty(default="", options={'HIDDEN'})
 
 
 def settings(context):

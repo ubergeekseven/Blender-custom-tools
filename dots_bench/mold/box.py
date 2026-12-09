@@ -216,9 +216,23 @@ def _remove(obj):
         bpy.data.meshes.remove(me)
 
 
-def _cut(context, obj, steps):
+def _cut(context, obj, steps, solver='EXACT'):
+    """Booleans on ``obj``. 'MANIFOLD' (Blender 4.5+) is quicker and copes
+    better with big closed meshes; it falls back to Exact where missing."""
     from ..core.geometry import apply_booleans
-    apply_booleans(context, obj, [s for s in steps if s[1] is not None])
+    steps = [s for s in steps if s[1] is not None]
+    if not steps:
+        return
+    hidden = obj.hide_viewport   # hidden objects aren't evaluated
+    obj.hide_viewport = False
+    try:
+        if solver == 'MANIFOLD' and 'MANIFOLD' not in {
+                i.identifier for i in bpy.types.BooleanModifier.bl_rna.properties['solver']
+                .enum_items}:
+            solver = 'EXACT'
+        apply_booleans(context, obj, steps, solver=solver)
+    finally:
+        obj.hide_viewport = hidden
 
 
 def is_closed(obj):

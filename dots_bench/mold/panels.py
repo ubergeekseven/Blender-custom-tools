@@ -1,5 +1,5 @@
 """Mold Making sidebar panels, in the order the work goes: master, direction,
-parting, silicone box, amounts, printer and export."""
+parting, silicone box, skin and shell, amounts, printer and export."""
 
 import bpy
 
@@ -189,6 +189,90 @@ class DOTSBENCH_PT_mold_box(_Sub, bpy.types.Panel):
         row.operator("dots_bench.mold_hollow_master", text="Hollow")
 
 
+POURED_STEPS = (
+    "1. Glue the stem on the master. Put",
+    "   the stem through the top half's",
+    "   hole; the master hangs inside.",
+    "2. Close the halves; bolt the flanges",
+    "   (nuts sit in the pockets under).",
+    "3. Pour silicone into the pour hole",
+    "   until it comes up every vent.",
+    "4. Unbolt, lift the top half, cut the",
+    "   skin along the seam line, take the",
+    "   master out by its stem.",
+    "5. Skin back in the shell: the stem's",
+    "   hole is where the cast is poured.",
+)
+
+BRUSHED_STEPS = (
+    "1. Brush the skin on the master,",
+    "   coat by coat, to the thickness.",
+    "2. Thicken the last coat (Thi-Vex),",
+    "   fill the shell's lug pockets and",
+    "   press both halves on while wet.",
+    "3. Bolt the flanges; let it cure.",
+    "4. Unbolt, cut the skin along the",
+    "   seam, take the master out.",
+)
+
+
+class DOTSBENCH_PT_mold_shell(_Sub, bpy.types.Panel):
+    bl_label = "Skin & Shell"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        from .shell import shell_pieces
+        from .build import can_offset
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        if not can_offset():
+            layout.label(text="Needs Blender 5.1 or newer", icon='ERROR')
+            return
+        layout.prop(s, "skin_method", expand=True)
+        col = layout.column(align=True)
+        col.prop(s, "skin")
+        col.prop(s, "box_shell")
+        col = layout.column(align=True)
+        col.prop(s, "flange_w")
+        col.prop(s, "flange_t")
+        row = col.row(align=True)
+        row.prop(s, "bolt_count")
+        row.prop(s, "bolt_size", text="")
+        col = layout.column(align=True)
+        row = col.row(align=True)
+        row.prop(s, "lug_count")
+        row.prop(s, "lug_size", text="Size")
+        row = col.row(align=True)
+        row.prop(s, "rib_height")
+        row.prop(s, "rib_spacing", text="Every")
+        if s.skin_method == 'POURED':
+            col = layout.column(align=True)
+            col.prop(s, "spout_d", text="Stem")
+            row = col.row(align=True)
+            row.prop(s, "skin_pour_d", text="Pour")
+            row.prop(s, "vent_d")
+        if s.direction[-1] != 'Z':
+            layout.label(text="The shell parts up and down (Z)", icon='INFO')
+        row = layout.row(align=True)
+        row.scale_y = 1.3
+        row.operator("dots_bench.mold_build_shell", icon='MOD_SOLIDIFY')
+        pieces = shell_pieces(master)
+        if pieces:
+            row.operator("dots_bench.mold_clear_shell", text="", icon='X')
+        if pieces and s.shell_for == master.name and s.shell_skin >= 0:
+            _draw_needs(layout, "Skin (%s)" % material_info('MOLD', s.mold_material)[0],
+                        calc.mold_needs(s, s.shell_skin), s.mold_part_a, s.mold_part_b)
+            layout.label(text="%d pieces to print: select, then" % len(pieces))
+            layout.label(text="Printer & Export.")
+        layout.prop(s, "show_shell_steps", icon='HELP')
+        if s.show_shell_steps:
+            col = layout.box().column(align=True)
+            col.scale_y = 0.8
+            for line in (POURED_STEPS if s.skin_method == 'POURED' else BRUSHED_STEPS):
+                col.label(text=line)
+
+
 def _draw_note(layout, note):
     """A material's note, broken into short lines for the sidebar."""
     if note.startswith("Smooth-On data: "):
@@ -305,7 +389,8 @@ class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
 
 
 classes = (DOTSBENCH_PT_mold, DOTSBENCH_PT_mold_direction, DOTSBENCH_PT_mold_parting,
-           DOTSBENCH_PT_mold_box, DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
+           DOTSBENCH_PT_mold_box,
+           DOTSBENCH_PT_mold_shell, DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
 
 
 def register():

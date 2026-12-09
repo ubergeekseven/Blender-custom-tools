@@ -33,7 +33,8 @@ if "bpy" in locals():
               "split.ops_split", "fit.ops_fit", "fit.landmarks", "fit.measure", "fit.eyes",
               "fit.references", "fit.panels", "split.autosplit", "split.export",
               "split.panels", "popout", "stamp.tool", "mold.settings", "mold.analysis",
-              "mold.parting", "mold.build", "mold.calc", "mold.ops", "mold.box", "mold.panels",
+              "mold.parting", "mold.build", "mold.calc", "mold.ops", "mold.box", "mold.shell",
+              "mold.panels",
               "userlib.ops", "core", "fit", "split", "stamp", "mold", "userlib")
     for _name in _order:
         _m = sys.modules.get(__name__ + "." + _name)

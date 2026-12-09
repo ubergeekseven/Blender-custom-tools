@@ -259,15 +259,15 @@ def hex_pin_bmesh(across_corners, length, chamfer):
 # Booleans
 # --------------------------------------------------------------------------
 
-def apply_booleans(context, obj, steps, hole_tolerant=False):
+def apply_booleans(context, obj, steps, hole_tolerant=False, solver='EXACT'):
     """Apply a list of (operation, cutter_object) booleans to ``obj``'s mesh
-    with the Exact solver, in one evaluation."""
+    with the Exact solver (or ``solver``), in one evaluation."""
     mods = []
     for i, (operation, cutter) in enumerate(steps):
         mod = obj.modifiers.new(name="PS_Boolean_%d" % i, type='BOOLEAN')
         mod.operation = operation
         mod.object = cutter
-        mod.solver = 'EXACT'
+        mod.solver = solver
         if hasattr(mod, "use_hole_tolerant"):
             mod.use_hole_tolerant = hole_tolerant
         mods.append(mod)

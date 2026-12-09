@@ -518,6 +518,93 @@ def test_hollow_master():
     close(calc.mesh_volume(obj.data), 8000 - 16 ** 3, 5.0)
 
 
+def _shell_parts(obj):
+    from dots_bench.mold import box, shell
+    return {o[box.PART]: o for o in shell.shell_pieces(obj)}
+
+
+def test_brushed_shell_halves_flanges_and_skin():
+    ctx = reset()
+    if not build.can_offset():
+        print("SKIP shell: no SDF nodes in this Blender")
+        return
+    from dots_bench.mold import box, shell
+    obj = link("Master", sphere(20.0))
+    s = ctx.scene.dots_bench_mold
+    s.skin_method, s.skin, s.box_shell = 'BRUSHED', 5.0, 3.0
+    s.flange_w, s.flange_t, s.bolt_size, s.bolt_count = 14.0, 4.0, 'M4', 6
+    s.rib_height, s.lug_count = 5.0, 6
+    r = shell.build_shell(ctx, obj, s)
+    assert not any("room for" in n for n in r.notes), r.notes
+    parts = _shell_parts(obj)
+    assert set(parts) == {'SHELL_TOP', 'SHELL_BOTTOM'}, parts
+    ft = max(4.0, 3.2 + 1.5)
+    for key, o in parts.items():
+        assert box.is_closed(o), key
+        co = np.array([v.co[:] for v in o.data.vertices])
+        # Nothing of the shell inside the skin.
+        assert np.linalg.norm(co, axis=1).min() > 25.0 - 0.6, key
+        close(co[:, 0].max() - co[:, 0].min(), 2 * (20 + 5 + 3 + 14), 2.0)
+    top = np.array([v.co[:] for v in parts['SHELL_TOP'].data.vertices])
+    close(top[:, 2].min(), 0.0, 0.05)   # the halves meet at the parting
+    bottom = np.array([v.co[:] for v in parts['SHELL_BOTTOM'].data.vertices])
+    far = np.hypot(bottom[:, 0], bottom[:, 1]) > 20 + 5 + 3 + 5 + 1   # past the ribs
+    close(bottom[far, 2].min(), -ft, 0.05)
+    close(top[:, 2].max(), 20 + 5 + 3 + 5, 0.6)   # ribs on top
+    exact = 4 / 3 * math.pi * (25 ** 3 - 20 ** 3)
+    close(r.skin, exact, exact * 0.03)
+    # Nut pockets make the bottom half lighter than the top.
+    assert calc.mesh_volume(parts['SHELL_BOTTOM'].data) < calc.mesh_volume(
+        parts['SHELL_TOP'].data)
+
+
+def test_poured_shell_has_stem_and_holes():
+    ctx = reset()
+    if not build.can_offset():
+        return
+    obj = link("Master", sphere(20.0))
+    s = ctx.scene.dots_bench_mold
+    s.skin_method, s.rib_height = 'BRUSHED', 0.0
+    assert bpy.ops.dots_bench.mold_build_shell() == {'FINISHED'}
+    closed_top = calc.mesh_volume(_shell_parts(obj)['SHELL_TOP'].data)
+    s.skin_method = 'POURED'
+    assert bpy.ops.dots_bench.mold_build_shell() == {'FINISHED'}
+    parts = _shell_parts(obj)
+    assert set(parts) == {'SHELL_TOP', 'SHELL_BOTTOM', 'STEM'}, parts
+    lo, hi = _bounds(parts['STEM'])
+    assert 18.0 < lo[2] < 20.0 and hi[2] > 20 + 5 + 3, (lo, hi)
+    # The stem and pour holes come out of the top half.
+    assert calc.mesh_volume(parts['SHELL_TOP'].data) < closed_top - 100
+    assert s.shell_for == obj.name and s.shell_skin > 0
+    from test_fit_split import _Layout
+    from dots_bench.mold import panels
+    s.show_shell_steps = True
+    holder = type("Holder", (), {})()
+    holder.layout = _Layout()
+    panels.DOTSBENCH_PT_mold_shell.draw(holder, ctx)
+    labels = [t for _a, t in holder.layout.log]
+    assert "Skin (Dragon Skin 20)" in labels, labels
+    assert bpy.ops.dots_bench.mold_clear_shell() == {'FINISHED'}
+    assert not _shell_parts(obj)
+
+
+def test_shell_follows_a_curved_parting():
+    ctx = reset()
+    if not build.can_offset():
+        return
+    obj = cube("Master", 20.0)
+    s = ctx.scene.dots_bench_mold
+    s.skin_method, s.bolt_count, s.lug_count = 'BRUSHED', 4, 4
+    assert bpy.ops.dots_bench.mold_curved_parting() == {'FINISHED'}
+    ops.plan_objects(obj, 'PARTING_SURFACE')[0].location.z -= 3.0
+    assert bpy.ops.dots_bench.mold_build_shell() == {'FINISHED'}
+    parts = _shell_parts(obj)
+    from dots_bench.mold import box
+    assert all(box.is_closed(o) for o in parts.values())
+    lo, _hi = _bounds(parts['SHELL_TOP'])
+    close(lo[2], -3.0, 0.1)
+
+
 def main():
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     failed = 0

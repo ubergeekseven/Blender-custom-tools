@@ -455,7 +455,7 @@ class DOTSBENCH_OT_mold_curved_parting(_MasterOp, bpy.types.Operator):
         master = get_master(context)
         m = analysis.Master(context, master)
         k = mm_to_bu(context)
-        surface = parting.trace(m, axis_index(s), margin=s.box_wall * k + 10.0 * k)
+        surface = parting.trace(m, axis_index(s), margin=(max(s.box_wall, s.skin + s.box_shell + s.flange_w) + 10.0) * k)
         remove_plan_objects(master, 'PARTING_SURFACE')
         me = surface.surface_mesh("Parting Surface")
         obj = bpy.data.objects.new("%s Parting Surface" % master.name, me)
