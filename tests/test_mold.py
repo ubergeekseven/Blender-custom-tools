@@ -1,0 +1,383 @@
+"""Headless tests for Mold Making.
+
+    blender -b --factory-startup --python tests/test_mold.py
+    # or: python tests/test_mold.py   (with pip install bpy)
+"""
+
+import math
+import os
+import sys
+import tempfile
+import traceback
+
+import bpy  # first: the PyPI bpy module provides bmesh/mathutils
+import bmesh  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+import dots_bench  # noqa: E402
+from dots_bench.mold import analysis, build, calc, ops, parting  # noqa: E402
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    try:
+        dots_bench.unregister()
+    except Exception:
+        pass
+    dots_bench.register()
+    return bpy.context
+
+
+def close(a, b, tol):
+    assert abs(a - b) <= tol, "%r != %r (tol %r)" % (a, b, tol)
+
+
+def link(name, bm):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(obj)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    return obj
+
+
+def cube(name="Cube", size=20.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=size)
+    return link(name, bm)
+
+
+def frustum(bottom, top, height=10.0, name="Frustum"):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=bottom, radius2=top,
+                          depth=height)
+    return link(name, bm)
+
+
+def sphere(r=10.0, at=(0, 0, 0), bm=None):
+    own = bm is None
+    bm = bm or bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=r,
+                              matrix=Matrix.Translation(at))
+    return bm
+
+
+def master_of(ctx, obj):
+    ctx.view_layer.update()
+    return analysis.Master(ctx, obj)
+
+
+# --------------------------------------------------------------------------
+
+def test_cube_one_way_and_two_halves():
+    ctx = reset()
+    m = master_of(ctx, cube())
+    up = (0, 0, 1)
+    classes = analysis.classify(m, 'ONE', up, math.radians(2))
+    drag, lock = analysis.undercut_report(m, classes)
+    close(lock, 0.0, 1e-6)  # top is the open side, bottom pulls away
+    close(drag, 4 / 6, 1e-6)  # the four walls have no draft
+    drag, lock = analysis.undercut_report(m, analysis.classify(m, 'TWO', up, math.radians(2)))
+    close(lock, 0.0, 1e-6)
+
+
+def test_frustum_undercut_depends_on_direction():
+    ctx = reset()
+    narrow_top = master_of(ctx, frustum(10.0, 8.0))
+    d2 = math.radians(2)
+    _drag, lock = analysis.undercut_report(narrow_top, analysis.classify(narrow_top, 'ONE', (0, 0, 1), d2))
+    assert lock > 0.3, lock  # wider at the bottom: can't come out of the top
+    _drag, lock = analysis.undercut_report(narrow_top, analysis.classify(narrow_top, 'ONE', (0, 0, -1), d2))
+    close(lock, 0.0, 1e-6)  # out of the bottom it's fine
+    drag, lock = analysis.undercut_report(narrow_top, analysis.classify(narrow_top, 'TWO', (0, 0, 1), d2))
+    close(lock, 0.0, 1e-6)
+    close(drag, 0.0, 1e-6)
+    key, lock, _d = analysis.best_direction(
+        narrow_top, 'ONE', d2, [(k, v) for k, v in ops.DIRECTION_VECTORS.items()])
+    assert key == 'NEG_Z', key
+    close(lock, 0.0, 1e-6)
+
+
+def test_overhang_locks_a_one_way_mold():
+    """A T shape: the bar's underside is locked from the top, never in two
+    halves split along X."""
+    ctx = reset()
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0, 5)) @ Matrix.Diagonal((4, 4, 10, 1)))
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0, 12)) @ Matrix.Diagonal((20, 4, 4, 1)))
+    m = master_of(ctx, link("T", bm))
+    # Coming out of the bottom, the bar's underside is locked in.
+    classes = analysis.classify(m, 'ONE', (0, 0, -1), math.radians(2))
+    under = (m.normals[:, 2] < -0.99) & (abs(m.centers[:, 2] - 10.0) < 1e-4)
+    assert under.any() and (classes[under] == analysis.UNDERCUT).all()
+
+
+
+def test_air_traps_find_both_peaks_highest_first():
+    ctx = reset()
+    bm = sphere(5.0, (-12, 0, 0))
+    sphere(5.0, (12, 0, 3), bm)
+    m = master_of(ctx, link("Two", bm))
+    traps = analysis.air_traps(m, (0, 0, 1), 3.0)
+    assert len(traps) == 2, traps
+    close(traps[0].x, 12.0, 1e-4)
+    close(traps[0].z, 8.0, 1e-4)
+    close(traps[1].z, 5.0, 1e-4)
+    # Wider merging joins them.
+    assert len(analysis.air_traps(m, (0, 0, 1), 40.0)) == 1
+    # A flat-topped ring is one trap, however wide.
+    ctx = reset()
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=64, radius1=40, radius2=40, depth=5)
+    m = master_of(ctx, link("Disc", bm))
+    traps = analysis.air_traps(m, (0, 0, 1), 3.0)
+    assert len(traps) == 1, len(traps)
+
+
+def test_through_hole_found_in_a_ring():
+    ctx = reset()
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=20, radius2=20, depth=5)
+    inner = bmesh.new()
+    bmesh.ops.create_cone(inner, cap_ends=True, segments=48, radius1=10, radius2=10, depth=5)
+    obj = link("Ring", bm)
+    hole = link("Hole", inner)
+    mod = obj.modifiers.new("b", 'BOOLEAN')
+    mod.object, mod.solver = hole, 'EXACT'
+    hole.hide_set(True)
+    m = master_of(ctx, obj)
+    holes = analysis.through_holes(m, 2, 1.0)
+    assert len(holes) == 1, holes
+    close(holes[0][0].x, 0.0, 1.0)
+    assert analysis.through_holes(m, 0, 1.0) == []
+
+
+def test_parting_height_and_curved_parting():
+    ctx = reset()
+    obj = link("Ball", sphere(10.0, (0, 0, 5)))
+    m = master_of(ctx, obj)
+    close(analysis.parting_height(m, (0, 0, 1)), 5.0, 0.6)
+    surf = parting.trace(m, 2, margin=10.0)
+    close(surf.at(Vector((0, 0, 0))), 5.0, 0.6)
+    close(surf.at(Vector((19, 19, 0))), 5.0, 0.6)  # the flat rim
+    # Tilted outline: a long box rotated about Y gives a sloping surface.
+    ctx = reset()
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Rotation(math.radians(30), 4, 'Y')
+                          @ Matrix.Diagonal((40, 10, 4, 1)))
+    m = master_of(ctx, link("Tilt", bm))
+    surf = parting.trace(m, 2, margin=5.0)
+    assert surf.at(Vector((-12, 0, 0))) > surf.at(Vector((12, 0, 0))) + 5.0
+
+
+def test_needs_and_box():
+    n = calc.needs(1000.0, 1.1, 1.0, 1.0, 'WEIGHT', 10.0, 20.0)
+    close(n['ml'], 1.1, 1e-9)
+    close(n['g'], 1.21, 1e-9)
+    close(n['a'], 0.605, 1e-9)
+    assert n['unit'] == "g"
+    close(n['cost'], 1.21 / 1000 * 20, 1e-9)
+    n = calc.needs(1000.0, 1.65, 100.0, 70.0, 'WEIGHT')
+    close(n['a'] + n['b'], 1.65, 1e-9)
+    close(n['a'] / n['b'], 100 / 70, 1e-9)
+    n = calc.needs(2000.0, 1.0, 10.0, 1.0, 'VOLUME')
+    assert n['unit'] == "ml"
+    close(n['a'], 2.0 * 10 / 11, 1e-9)
+    close(calc.box_volume((0, 0, 0), (20, 20, 20), 10.0), 40 * 40 * 30, 1e-6)
+    close(calc.shrink_scale(10.0), 1 / 0.9, 1e-9)
+
+
+def test_amounts_operator():
+    ctx = reset()
+    obj = cube()
+    s = ctx.scene.dots_bench_mold
+    s.box_wall, s.skin = 10.0, 5.0
+    assert bpy.ops.dots_bench.mold_amounts() == {'FINISHED'}
+    close(s.cast_volume, 8000.0, 1.0)
+    close(s.box_volume, 40 * 40 * 30 - 8000.0, 1.0)
+    if build.can_offset():
+        exact = 6 * 400 * 5 + 12 * 20 * math.pi * 25 / 4 + 4 / 3 * math.pi * 125
+        close(s.skin_volume, exact, exact * 0.03)
+    else:
+        print("SKIP skin volume: no SDF nodes in this Blender")
+    assert s.amounts_for == obj.name
+
+
+def test_material_presets_fill_in():
+    ctx = reset()
+    s = ctx.scene.dots_bench_mold
+    s.mold_material = 'TIN'
+    close(s.mold_mix_a, 10.0, 1e-9)
+    assert s.mold_part_b == "Catalyst"
+    s.cast_material = 'GYPSUM'
+    close(s.cast_mix_b, 38.0, 1e-9)
+    s.cast_material = 'SLIP'
+    close(s.cast_shrink, 12.0, 1e-9)
+
+
+def test_offset_is_exact():
+    ctx = reset()
+    if not build.can_offset():
+        print("SKIP offset: no SDF nodes in this Blender")
+        return
+    obj = cube()
+    ctx.view_layer.update()
+    me = build.offset_mesh(ctx, obj, 3.0, voxel=0.25)
+    co = np.array([v.co[:] for v in me.vertices])
+    close(co[:, 0].max() - co[:, 0].min(), 26.0, 0.1)
+    assert not bpy.data.node_groups.get(build.OFFSET_TREE)
+
+
+def test_draft_map_and_plan_objects():
+    ctx = reset()
+    obj = frustum(10.0, 8.0)
+    s = ctx.scene.dots_bench_mold
+    s.opens, s.direction = 'ONE', 'POS_Z'
+    assert bpy.ops.dots_bench.mold_check_draft() == {'FINISHED'}
+    maps = ops.plan_objects(obj, 'DRAFT_MAP')
+    assert len(maps) == 1
+    attr = maps[0].data.color_attributes.get(ops.MAP_ATTR)
+    assert attr is not None and len(attr.data) == len(maps[0].data.loops)
+    reds = sum(1 for c in attr.data if c.color[0] > 0.8 and c.color[1] < 0.3)
+    assert reds > 0
+    # The master is still the master while its map is selected or active.
+    assert ops.get_master(ctx) is obj
+    assert bpy.ops.dots_bench.mold_best_direction() == {'FINISHED'}
+    assert s.direction == 'NEG_Z'
+    attr = ops.plan_objects(obj, 'DRAFT_MAP')[0].data.color_attributes.get(ops.MAP_ATTR)
+    assert all(c.color[0] < 0.8 or c.color[1] > 0.3 for c in attr.data)  # no red left
+    assert bpy.ops.dots_bench.mold_clear_map() == {'FINISHED'}
+    assert not ops.plan_objects(obj, 'DRAFT_MAP')
+
+    assert bpy.ops.dots_bench.mold_air_traps() == {'FINISHED'}
+    assert len(ops.plan_objects(obj, 'AIR_TRAP')) >= 1
+    assert bpy.ops.dots_bench.mold_clear_markers() == {'FINISHED'}
+
+    s.opens, s.direction = 'TWO', 'POS_Z'
+    ctx.view_layer.objects.active = obj
+    assert bpy.ops.dots_bench.mold_suggest_parting() == {'FINISHED'}
+    planes = ops.plan_objects(obj, 'PARTING_PLANE')
+    assert len(planes) == 1 and planes[0].get("ps_cut_plane")
+    ctx.view_layer.objects.active = obj
+    assert bpy.ops.dots_bench.mold_add_plane(axis='0') == {'FINISHED'}
+    assert len(ops.plan_objects(obj, 'PARTING_PLANE')) == 2
+    ctx.view_layer.objects.active = obj
+    assert bpy.ops.dots_bench.mold_curved_parting() == {'FINISHED'}
+    surf_obj = ops.plan_objects(obj, 'PARTING_SURFACE')[0]
+    again = parting.from_object(surf_obj)
+    assert again is not None and again.values.shape[0] == int(surf_obj[parting.GRID_KEY][4])
+    # Plan objects can't become the master.
+    ctx.view_layer.objects.active = planes[0]
+    assert ops.get_master(ctx) is None
+
+
+def test_repair_and_apply_scale():
+    ctx = reset()
+    obj = cube()
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bm.faces.ensure_lookup_table()
+    bm.faces.remove(bm.faces[0])
+    bm.to_mesh(obj.data)
+    bm.free()
+    from dots_bench.stamp.tool import is_watertight
+    assert not is_watertight(obj)
+    assert any("watertight" in p for p in ops.preflight(ctx, obj))
+    assert bpy.ops.dots_bench.mold_repair(mode='CLEAN') == {'FINISHED'}
+    assert is_watertight(obj)
+    obj.scale = (2.0, 1.0, 1.0)
+    assert any("Scale" in p for p in ops.preflight(ctx, obj))
+    assert bpy.ops.dots_bench.mold_apply_scale() == {'FINISHED'}
+    close(obj.dimensions.x, 40.0, 1e-4)
+    assert tuple(obj.scale) == (1.0, 1.0, 1.0)
+    obj.data.vertices[0].co.x += 0.0  # unchanged
+    assert bpy.ops.dots_bench.mold_repair(mode='REBUILD') == {'FINISHED'}
+    assert is_watertight(obj)
+    close(obj.dimensions.x, 40.0, 0.5)
+
+
+def test_lay_flat_and_export():
+    ctx = reset()
+    obj = cube("Piece", 20.0)
+    obj.rotation_euler = (math.radians(30), math.radians(20), 0)
+    ctx.view_layer.update()
+    from dots_bench.split.export import world_triangles
+    verts, tris = world_triangles(ctx, obj, 1.0)
+    flat = ops.lay_flat(verts, tris)
+    close(flat[:, 2].min(), 0.0, 1e-6)
+    close(flat[:, 2].max(), 20.0, 1e-4)
+    a, b, c = flat[tris[:, 0]], flat[tris[:, 1]], flat[tris[:, 2]]
+    on_bed = (abs(a[:, 2]) < 1e-4) & (abs(b[:, 2]) < 1e-4) & (abs(c[:, 2]) < 1e-4)
+    area = np.linalg.norm(np.cross(b - a, c - a), axis=1)[on_bed].sum() / 2
+    close(area, 400.0, 1e-3)  # a whole face on the bed
+    s = ctx.scene.dots_bench_mold
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "mold.stl")
+        assert bpy.ops.dots_bench.mold_export(filepath=path, file_format='STL') == {'FINISHED'}
+        assert os.path.getsize(path) == 84 + 50 * 12
+        s.printer = 'RESIN'
+        s.resin_bed = (15.0, 15.0, 15.0)
+        path = os.path.join(d, "mold.3mf")
+        assert bpy.ops.dots_bench.mold_export(filepath=path, file_format='3MF') == {'FINISHED'}
+        assert os.path.exists(path)
+
+
+def test_panels_draw():
+    ctx = reset()
+    from test_fit_split import _Layout
+    from dots_bench.mold import panels
+    obj = frustum(10.0, 8.0)
+    s = ctx.scene.dots_bench_mold
+    for opens in ('ONE', 'TWO'):
+        s.opens = opens
+        for show in (False, True):
+            s.show_mix = show
+            for panel in panels.classes:
+                holder = type("Holder", (), {})()
+                holder.layout = _Layout()
+                panel.draw(holder, ctx)
+    bpy.ops.dots_bench.mold_amounts()
+    bpy.ops.dots_bench.mold_check_draft()
+    for mat in ('PLATINUM', 'PRINTED', 'PLASTER'):
+        s.mold_material = mat
+        for panel in panels.classes:
+            holder = type("Holder", (), {})()
+            holder.layout = _Layout()
+            panel.draw(holder, ctx)
+    labels = " ".join(str(t) for _a, t in holder.layout.log)
+    assert obj  # drawn without errors
+    from dots_bench import popout
+    holder = type("Holder", (), {})()
+    holder.layout = _Layout()
+    popout.DOTSBENCH_MT_pie.draw(holder, ctx)
+    assert any(t == "Mold Making" for _a, t in holder.layout.log)
+    assert labels is not None
+
+
+def main():
+    tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
+    failed = 0
+    for name, fn in tests:
+        try:
+            fn()
+            print("PASS", name)
+        except Exception:
+            failed += 1
+            print("FAIL", name)
+            traceback.print_exc()
+    print("%d passed, %d failed" % (len(tests) - failed, failed))
+    return failed
+
+
+if __name__ == "__main__":
+    code = main()
+    if bpy.app.background and not hasattr(sys, "ps1"):
+        sys.exit(1 if code else 0)

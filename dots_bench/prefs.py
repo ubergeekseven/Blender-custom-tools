@@ -7,6 +7,7 @@ AREAS = (
     ('FIT', "Scale & Fit", "Size models against people, objects or known distances"),
     ('SPLIT', "Split for Printing", "Cut models into pieces with connectors, export"),
     ('STAMP', "Stamp & Cut", "Click exact-size shapes onto models"),
+    ('MOLD', "Mold Making", "Check masters, lay out partings, work out amounts"),
 )
 
 
@@ -17,6 +18,7 @@ class DotsBenchPreferences(bpy.types.AddonPreferences):
     show_split: BoolProperty(name="Split for Printing", default=True,
                              description=AREAS[1][2])
     show_stamp: BoolProperty(name="Stamp & Cut", default=True, description=AREAS[2][2])
+    show_mold: BoolProperty(name="Mold Making", default=True, description=AREAS[3][2])
 
     def draw(self, context):
         layout = self.layout

@@ -1,0 +1,201 @@
+"""Mold Making sidebar panels, in the order the work goes: master, direction,
+parting, amounts, printer and export."""
+
+import bpy
+
+from . import build, calc
+from .ops import plan_objects, preflight, master_size_mm
+from .settings import CAST_MATERIALS, MOLD_MATERIALS, get_master, printer, settings
+from ..core.panel import BenchPanel
+
+
+class DOTSBENCH_PT_mold(BenchPanel, bpy.types.Panel):
+    bl_label = "Mold Making"
+    bench_area = 'MOLD'
+
+    def draw(self, context):
+        s = settings(context)
+        layout = self.layout
+        layout.prop(s, "master")
+        master = get_master(context)
+        if master is None:
+            layout.label(text="Select the master to make a mold of", icon='INFO')
+            return
+        if s.master is None:
+            layout.label(text="Master: %s" % master.name, icon='INFO')
+        x, y, z = master_size_mm(context, master)
+        layout.label(text="%.1f × %.1f × %.1f mm" % (x, y, z))
+        problems = preflight(context, master)
+        col = layout.column(align=True)
+        if problems:
+            sub = col.column(align=True)
+            sub.alert = True
+            for p in problems:
+                sub.label(text=p, icon='ERROR')
+        else:
+            col.label(text="Watertight, ready", icon='CHECKMARK')
+        row = col.row(align=True)
+        row.operator("dots_bench.mold_repair", text="Clean Up").mode = 'CLEAN'
+        row.operator("dots_bench.mold_repair", text="Rebuild Solid").mode = 'REBUILD'
+        if any("Scale" in p for p in problems):
+            col.operator("dots_bench.mold_apply_scale")
+
+
+class _Sub(BenchPanel):
+    bl_parent_id = "DOTSBENCH_PT_mold"
+    bench_area = 'MOLD'
+
+    @classmethod
+    def poll(cls, context):
+        return super().poll(context) and get_master(context) is not None
+
+
+class DOTSBENCH_PT_mold_direction(_Sub, bpy.types.Panel):
+    bl_label = "How It Comes Out"
+
+    def draw(self, context):
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        layout.prop(s, "opens", expand=True)
+        col = layout.column(align=True)
+        col.label(text="Comes out:" if s.opens == 'ONE' else "Pulls apart along:")
+        col.prop(s, "direction", text="")
+        col.prop(s, "min_draft")
+        row = layout.row(align=True)
+        row.operator("dots_bench.mold_check_draft", icon='SHADING_SOLID')
+        row.operator("dots_bench.mold_best_direction", text="Best", icon='ORIENTATION_GIMBAL')
+        if plan_objects(master, 'DRAFT_MAP'):
+            col = layout.column(align=True)
+            col.label(text="Green releases, yellow drags,")
+            col.label(text="red locks the mold.")
+            col.operator("dots_bench.mold_clear_map", icon='X')
+        layout.separator()
+        col = layout.column(align=True)
+        col.prop(s, "trap_radius")
+        row = col.row(align=True)
+        row.operator("dots_bench.mold_air_traps", icon='MOD_FLUIDSIM')
+        n = len(plan_objects(master, 'AIR_TRAP'))
+        if n:
+            row.operator("dots_bench.mold_clear_markers", text="", icon='X')
+            col.label(text="%d point%s, poured as it stands" % (n, "" if n == 1 else "s"))
+
+
+class DOTSBENCH_PT_mold_parting(_Sub, bpy.types.Panel):
+    bl_label = "Parting"
+
+    def draw(self, context):
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        if s.opens == 'ONE':
+            layout.label(text="One-way molds need no parting.")
+            layout.label(text="Add planes for more pieces:")
+        col = layout.column(align=True)
+        col.operator("dots_bench.mold_suggest_parting", icon='MOD_MIRROR')
+        col.operator_menu_enum("dots_bench.mold_add_plane", "axis", icon='ADD')
+        col.operator("dots_bench.mold_curved_parting", icon='MOD_WAVE')
+        planes = len(plan_objects(master, 'PARTING_PLANE'))
+        curved = len(plan_objects(master, 'PARTING_SURFACE'))
+        if planes or curved:
+            layout.label(text="%d flat plane%s%s" % (
+                planes, "" if planes == 1 else "s", ", 1 curved surface" if curved else ""))
+
+
+def _draw_needs(layout, title, need, part_a, part_b):
+    box = layout.box()
+    col = box.column(align=True)
+    col.label(text=title)
+    col.label(text="%.0f ml, %.0f g" % (need['ml'], need['g']))
+    if need['b'] > 0:
+        col.label(text="%s %.0f %s + %s %.0f %s" % (
+            part_a or "A", need['a'], need['unit'], part_b or "B", need['b'], need['unit']))
+    if need['cost'] > 0:
+        col.label(text="Costs about %.2f" % need['cost'])
+
+
+class DOTSBENCH_PT_mold_amounts(_Sub, bpy.types.Panel):
+    bl_label = "Materials & Amounts"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        col = layout.column(align=True)
+        col.prop(s, "mold_material", text="Mold")
+        col.prop(s, "cast_material", text="Cast")
+        col.prop(s, "waste")
+        layout.prop(s, "show_mix", icon='PREFERENCES')
+        if s.show_mix:
+            box = layout.box()
+            box.label(text=MOLD_MATERIALS[s.mold_material][0])
+            c = box.column(align=True)
+            c.prop(s, "mold_density")
+            row = c.row(align=True)
+            row.prop(s, "mold_mix_a", text=s.mold_part_a or "A")
+            row.prop(s, "mold_mix_b", text=s.mold_part_b or "B")
+            c.prop(s, "mold_mix_by")
+            c.prop(s, "mold_price")
+            box = layout.box()
+            box.label(text=CAST_MATERIALS[s.cast_material][0])
+            c = box.column(align=True)
+            c.prop(s, "cast_density")
+            row = c.row(align=True)
+            row.prop(s, "cast_mix_a", text=s.cast_part_a or "A")
+            row.prop(s, "cast_mix_b", text=s.cast_part_b or "B")
+            c.prop(s, "cast_mix_by")
+            c.prop(s, "cast_shrink")
+            c.prop(s, "cast_price")
+            box.label(text="Typical numbers: use your data sheet.", icon='INFO')
+        col = layout.column(align=True)
+        col.prop(s, "box_wall")
+        col.prop(s, "skin")
+        layout.operator("dots_bench.mold_amounts", icon='MOD_FLUIDSIM')
+        if s.amounts_for != master.name or s.cast_volume < 0:
+            return
+        _draw_needs(layout, "One cast (%s)" % CAST_MATERIALS[s.cast_material][0].lower(),
+                    calc.cast_needs(s, s.cast_volume), s.cast_part_a, s.cast_part_b)
+        if s.cast_shrink > 0:
+            layout.label(text="Scale the master to %.1f%% for shrinkage"
+                         % (calc.shrink_scale(s.cast_shrink) * 100), icon='INFO')
+        if s.mold_material != 'PRINTED':
+            name = MOLD_MATERIALS[s.mold_material][0].lower()
+            _draw_needs(layout, "Poured box, %.0f mm walls (%s)" % (s.box_wall, name),
+                        calc.mold_needs(s, s.box_volume), s.mold_part_a, s.mold_part_b)
+            if s.skin_volume >= 0:
+                _draw_needs(layout, "Skin, %.1f mm (%s)" % (s.skin, name),
+                            calc.mold_needs(s, s.skin_volume), s.mold_part_a, s.mold_part_b)
+            elif not build.can_offset():
+                layout.label(text="Skin amount needs Blender 5.1+", icon='INFO')
+
+
+class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
+    bl_label = "Printer & Export"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        s = settings(context)
+        layout = self.layout
+        layout.prop(s, "printer", expand=True)
+        col = layout.column(align=True)
+        key = "resin" if s.printer == 'RESIN' else "fdm"
+        col.prop(s, key + "_fit")
+        col.prop(s, key + "_wall")
+        col.prop(s, key + "_bed")
+        layout.operator("dots_bench.mold_export", icon='EXPORT')
+        layout.label(text="Select the pieces first.")
+
+
+classes = (DOTSBENCH_PT_mold, DOTSBENCH_PT_mold_direction, DOTSBENCH_PT_mold_parting,
+           DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
+
+
+def register():
+    for cls in classes:
+        bpy.utils.register_class(cls)
+
+
+def unregister():
+    for cls in reversed(classes):
+        bpy.utils.unregister_class(cls)

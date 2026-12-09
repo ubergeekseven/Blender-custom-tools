@@ -3,6 +3,7 @@
 * Scale & Fit: size models against people, objects or known distances.
 * Split for Printing: cut models into pieces with connectors, export.
 * Stamp & Cut: click exact-size shapes onto a model and cut them out.
+* Mold Making: check a master, lay out the parting, work out amounts.
 * Shift+Alt+D in the 3D Viewport: pie menu that pops any of them out at the
   mouse.
 
@@ -29,7 +30,9 @@ if "bpy" in locals():
               "fit.head", "fit.body", "fit.library", "props", "split.connectors",
               "split.ops_split", "fit.ops_fit", "fit.landmarks", "fit.measure", "fit.eyes",
               "fit.references", "fit.panels", "split.autosplit", "split.export",
-              "split.panels", "popout", "stamp.tool", "core", "fit", "split", "stamp")
+              "split.panels", "popout", "stamp.tool", "mold.settings", "mold.analysis",
+              "mold.parting", "mold.build", "mold.calc", "mold.ops", "mold.panels",
+              "core", "fit", "split", "stamp", "mold")
     for _name in _order:
         _m = sys.modules.get(__name__ + "." + _name)
         if _m is not None:
@@ -37,10 +40,10 @@ if "bpy" in locals():
 
 import bpy  # noqa: E402,F401
 
-from . import core, fit, popout, prefs, props, split, stamp  # noqa: E402
+from . import core, fit, mold, popout, prefs, props, split, stamp  # noqa: E402
 
 # Registration order is also the order of the sidebar panels.
-_modules = (prefs, props, core, fit, split, stamp, popout)
+_modules = (prefs, props, core, fit, split, stamp, mold, popout)
 
 
 def register():

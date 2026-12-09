@@ -56,8 +56,8 @@ class DOTSBENCH_MT_pie(bpy.types.Menu):
                      icon='STICKY_UVS_DISABLE').panel = "DOTSBENCH_PT_stamp_fill_pop"
         pie.operator("dots_bench.stamp_apply", icon='CHECKMARK')
         pie.operator("dots_bench.export", text="Export for Printing", icon='EXPORT')
-        pie.operator("dots_bench.stamp_select", text="Select Stamps",
-                     icon='RESTRICT_SELECT_OFF')
+        pie.operator("dots_bench.popout", text="Mold Making",
+                     icon='MOD_SOLIDIFY').panel = "DOTSBENCH_PT_mold"
 
 
 def draw_stamp_settings(layout, context, compact=False):

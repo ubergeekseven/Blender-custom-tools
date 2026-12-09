@@ -12,6 +12,10 @@ pieces. (It used to be called Print Splitter.)
   work out the cuts that make a big model fit your bed, and hollow pieces.
 * **Stamp & Cut:** click exact-size holes, slots or your own shapes onto a
   model (or fill an area with them) and cut them out or add them on.
+* **Mold Making:** check a master for undercuts and air traps, find the way
+  it comes out, lay out the parting, and work out how much silicone,
+  plaster or concrete to mix. (Building the mold pieces themselves comes
+  next.)
 * **Export:** 3MF or STL at true millimetre size for the slicer.
 
 Works with Blender 4.2 and newer as an extension, and should also work as a
@@ -45,7 +49,7 @@ tab.
 
 **Shift + Alt + D** in the 3D Viewport opens a pie menu at the mouse: start
 stamping, open the Stamp Settings, Fill an Area, Scale & Fit or Split panel
-right there, Apply Stamps, Select Stamps or Export. Handy with a 3D mouse,
+right there, Apply Stamps, Mold Making or Export. Handy with a 3D mouse,
 when the sidebar is closed.
 
 ### Preferences
@@ -316,6 +320,53 @@ watertight (every edge joins two faces), otherwise the much slower Exact one;
 the panel warns when that happens. On a big sculpt, remesh it (Voxel Remesh)
 to make it watertight, or turn *Live Result* off while you place stamps.
 
+## Mold Making
+
+The first part of making molds in Blender: everything you decide before
+the mold pieces get built. It's on the **Dot's Bench** tab under **Mold
+Making**, and in the pie menu. Work down the panel:
+
+1. **Master.** Select the model (or pick it in **Master**). The panel shows
+   its size and whether it's ready: watertight, with even scale. **Clean Up**
+   merges doubled points, fills holes and points every face outwards,
+   keeping all the detail. **Rebuild Solid** remakes it as one closed solid
+   (voxel remesh) when Clean Up isn't enough. **Apply Scale** appears when
+   the scale is uneven.
+2. **How It Comes Out.** Choose **In Two Halves** (a mold that splits
+   apart) or **One Way** (an open-top mold the cast lifts out of), and the
+   direction. **Check Draft** colours the master: green releases, yellow
+   drags (walls with less than the **Min Draft** angle), red locks the mold
+   (undercuts). **Best** tries every direction and keeps the one with the
+   least red. **Find Air Traps** marks the high points where air stays
+   trapped as the mold fills from below, with the model poured as it stands
+   in the scene: the highest is the pour point or main vent, vent the
+   others. A flat top counts as one point. It also tells you about holes
+   that go right through, which need a blocker or a core.
+3. **Parting.** **Suggest Parting** puts a flat plane at the master's widest
+   outline across the pull direction. **Add Parting Plane** adds more, for
+   molds in three or more pieces; move and turn them freely. They are
+   normal Split cut planes. **Curved Parting** makes a surface that follows
+   the widest outline when a flat plane can't; it's an ordinary mesh, so
+   edit or sculpt it to move the line.
+4. **Materials & Amounts.** Pick the mold material (platinum or tin
+   silicone, plaster, or printed) and the cast material (concrete, plaster,
+   gypsum cement, slip, wax, resin, silicone). **Work Out Amounts** gives
+   ml, grams, part A and B, and cost for one cast, a poured box with your
+   wall thickness, and a brushed or poured skin. Open **Edit Mix Numbers**
+   to put in your own data sheet's density, ratio, shrinkage and price: the
+   presets are typical numbers, not your product's. Slip shrinks as it
+   dries, so the panel tells you what to scale the master to.
+5. **Printer & Export.** FDM or resin, each with its own fit gap, minimum
+   wall and bed size. **Export Mold Pieces** writes the selected pieces as
+   one 3MF or an STL each, each laid on its biggest flat face, and warns
+   about any piece too big for the bed.
+
+All the plan objects (draft map, markers, partings) go in a **Mold Plans**
+collection, one per master, and are never treated as the master.
+
+The undercut check, air traps, curved parting and amounts are adapted from
+[EasyMold](https://github.com/M1STERS/EasyMold) (GPL-3.0-or-later), with thanks.
+
 ## Units
 
 Settings are in millimetres. By default one Blender unit is one millimetre,
@@ -343,9 +394,11 @@ Tests run in real Blender, without a window:
 ```
 blender -b --factory-startup --python tests/test_fit_split.py
 blender -b --factory-startup --python tests/test_stamp.py
+blender -b --factory-startup --python tests/test_mold.py
 # or, with the PyPI module (pip install bpy):
 python tests/test_fit_split.py
 python tests/test_stamp.py
+python tests/test_mold.py
 ```
 
 ## Code layout
@@ -360,6 +413,7 @@ dots_bench/
   fit/             Scale & Fit
   split/           Split for Printing and export
   stamp/           Stamp & Cut
+  mold/            Mold Making
 ```
 
 A new area is a folder with its own `register()`/`unregister()`, added to
