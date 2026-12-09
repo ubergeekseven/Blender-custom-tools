@@ -18,6 +18,21 @@ def area_shown(context, area):
     return p is None or getattr(p, "show_" + area.lower(), True)
 
 
+def draw_bed(layout, context, fill=False):
+    """Printer choice and bed size, the same everywhere they appear."""
+    s = context.scene.dots_bench
+    col = layout.column(align=True)
+    col.prop(s, "printer_model", text="")
+    row = col.row(align=True)
+    row.label(text="Bed (mm)")
+    row.prop(s, "bed_x", text="")
+    row.prop(s, "bed_y", text="")
+    row.prop(s, "bed_z", text="")
+    if fill:
+        col.prop(s, "bed_fill")
+    return col
+
+
 class BenchPanel:
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'

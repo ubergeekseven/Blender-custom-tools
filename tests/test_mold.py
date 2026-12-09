@@ -217,6 +217,20 @@ def test_material_presets_fill_in():
     s.mold_material = 'TIN'
     close(s.mold_mix_a, 10.0, 1e-9)
     assert s.mold_part_b == "Catalyst"
+    s.mold_material = 'SC40'  # Smooth-On Sorta-Clear 40: 100A:10B by weight
+    close(s.mold_mix_a, 100.0, 1e-9)
+    close(s.mold_mix_b, 10.0, 1e-9)
+    s.mold_material = 'OOMOO30'
+    close(s.mold_density, 1.34, 1e-6)
+    s.cast_material = 'CRYSTAL_CLEAR_200'
+    close(s.cast_mix_b, 90.0, 1e-6)
+    # Printers are shared with Split and Scale & Fit.
+    b = ctx.scene.dots_bench
+    b.printer_model = 'BAMBU_H2D'
+    assert (b.bed_x, b.bed_y, b.bed_z) == (325.0, 320.0, 325.0)
+    assert s.printer == 'FDM'
+    from dots_bench.mold.settings import printer
+    assert printer(s)[2] == (325.0, 320.0, 325.0)
     s.cast_material = 'GYPSUM'
     close(s.cast_mix_b, 38.0, 1e-9)
     s.cast_material = 'SLIP'
@@ -323,8 +337,10 @@ def test_lay_flat_and_export():
         path = os.path.join(d, "mold.stl")
         assert bpy.ops.dots_bench.mold_export(filepath=path, file_format='STL') == {'FINISHED'}
         assert os.path.getsize(path) == 84 + 50 * 12
-        s.printer = 'RESIN'
-        s.resin_bed = (15.0, 15.0, 15.0)
+        b = ctx.scene.dots_bench
+        b.printer_model = 'ELEGOO_MARS_2_PRO'
+        assert s.printer == 'RESIN' and tuple(b.bed_y for _ in [0]) == (80.0,)
+        b.bed_x = b.bed_y = b.bed_z = 15.0
         path = os.path.join(d, "mold.3mf")
         assert bpy.ops.dots_bench.mold_export(filepath=path, file_format='3MF') == {'FINISHED'}
         assert os.path.exists(path)
@@ -346,7 +362,7 @@ def test_panels_draw():
                 panel.draw(holder, ctx)
     bpy.ops.dots_bench.mold_amounts()
     bpy.ops.dots_bench.mold_check_draft()
-    for mat in ('PLATINUM', 'PRINTED', 'PLASTER'):
+    for mat in ('PLATINUM', 'PRINTED', 'PLASTER', 'SC40', 'DS10_FAST'):
         s.mold_material = mat
         for panel in panels.classes:
             holder = type("Holder", (), {})()

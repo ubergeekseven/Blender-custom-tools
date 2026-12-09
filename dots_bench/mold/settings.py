@@ -12,10 +12,29 @@ from bpy.props import (BoolProperty, EnumProperty, FloatProperty, FloatVectorPro
 
 # Mold materials: what the mold itself is made of, when it isn't printed.
 # key: (label, density g/ml, part A, part B, mix by, name of A, name of B, note)
+def _so(name, density, a, b, pot, cure, shore):
+    """A Smooth-On silicone, numbers from its technical data page."""
+    return (name, density, a, b, 'WEIGHT', "Part A", "Part B",
+            "Smooth-On data: %s by weight, %s g/cc, pot life %s, cure %s, Shore %s"
+            % ("1A:1B" if a == b else "%gA:%gB" % (a, b), density, pot, cure, shore))
+
+
 MOLD_MATERIALS = {
-    'PLATINUM': ("Platinum silicone", 1.08, 1.0, 1.0, 'WEIGHT', "Part A", "Part B",
+    'DS10_FAST': _so("Dragon Skin 10 Fast", 1.07, 1.0, 1.0, "8 min", "75 min", "10A"),
+    'DS10_MEDIUM': _so("Dragon Skin 10 Medium", 1.07, 1.0, 1.0, "20 min", "5 h", "10A"),
+    'DS20': _so("Dragon Skin 20", 1.08, 1.0, 1.0, "25 min", "4 h", "20A"),
+    'DS30': _so("Dragon Skin 30", 1.08, 1.0, 1.0, "45 min", "16 h", "30A"),
+    'SC18': _so("Sorta-Clear 18", 1.08, 100.0, 10.0, "60 min", "24 h", "18A"),
+    'SC37': _so("Sorta-Clear 37", 1.08, 1.0, 1.0, "25 min", "4 h", "37A"),
+    'SC40': _so("Sorta-Clear 40", 1.08, 100.0, 10.0, "60 min", "16 h", "40A"),
+    'MS15S': _so("Mold Star 15 Slow", 1.18, 1.0, 1.0, "50 min", "4 h", "15A"),
+    'MS30': _so("Mold Star 30", 1.12, 100.0, 96.0, "45 min", "6 h", "30A"),
+    'REBOUND25': _so("Rebound 25 (brush-on)", 1.14, 1.0, 1.0, "20 min", "6 h", "25A"),
+    'ECOFLEX30': _so("Ecoflex 00-30", 1.07, 1.0, 1.0, "45 min", "4 h", "00-30"),
+    'OOMOO30': _so("OOMOO 30 (tin)", 1.34, 100.0, 130.0, "30 min", "6 h", "30A"),
+    'PLATINUM': ("Other platinum silicone", 1.08, 1.0, 1.0, 'WEIGHT', "Part A", "Part B",
                  "Addition cure, 1:1 by weight (like Mold Star or Dragon Skin)"),
-    'TIN': ("Tin silicone", 1.12, 10.0, 1.0, 'WEIGHT', "Base", "Catalyst",
+    'TIN': ("Other tin silicone", 1.12, 10.0, 1.0, 'WEIGHT', "Base", "Catalyst",
             "Condensation cure, 10:1 by weight (like OOMOO or Smooth-Sil)"),
     'PLASTER': ("Pottery plaster", 1.65, 100.0, 70.0, 'WEIGHT', "Plaster", "Water",
                 "Plaster mold for slip casting: 100 plaster to 70 water"),
@@ -41,13 +60,11 @@ CAST_MATERIALS = {
               "1:1 polyurethane or epoxy; check your resin"),
     'SILICONE': ("Silicone", 1.08, 1.0, 1.0, 'WEIGHT', "Part A", "Part B", 0.0,
                  "Silicone parts or skins"),
+    'CRYSTAL_CLEAR_200': ("Crystal Clear 200", 1.036, 100.0, 90.0, 'WEIGHT', "Part A",
+                          "Part B", 0.1, "Smooth-On clear urethane: 100A:90B by weight "
+                          "only, pot life 20 min, demold 16 h, full strength 7 days"),
 }
 
-# Printer profiles: key fit is the gap added to holes for keys and pins.
-PRINTERS = {
-    'FDM': {"fit": 0.25, "wall": 1.6, "bed": (256.0, 256.0, 256.0)},
-    'RESIN': {"fit": 0.1, "wall": 1.2, "bed": (218.0, 123.0, 220.0)},
-}
 
 
 def _apply_mold_material(self, _context):
@@ -112,7 +129,7 @@ class MoldSettings(bpy.types.PropertyGroup):
     mold_material: EnumProperty(
         name="Mold Material",
         items=[(k, v[0], v[7]) for k, v in MOLD_MATERIALS.items()],
-        default='PLATINUM', update=_apply_mold_material)
+        default='DS20', update=_apply_mold_material)
     mold_density: FloatProperty(name="Density (g/ml)", default=1.08, min=0.0, precision=3)
     mold_mix_a: FloatProperty(name="Part A", default=1.0, min=0.0)
     mold_mix_b: FloatProperty(name="Part B", default=1.0, min=0.0)
@@ -159,10 +176,6 @@ class MoldSettings(bpy.types.PropertyGroup):
                             description="Thinnest wall that prints solid (mm)")
     resin_wall: FloatProperty(name="Min Wall", default=1.2, min=0.2, soft_max=10.0,
                               precision=2, description="Thinnest wall that prints solid (mm)")
-    fdm_bed: FloatVectorProperty(name="Bed (mm)", size=3, default=PRINTERS['FDM']["bed"],
-                                 min=10.0, soft_max=1000.0, precision=0)
-    resin_bed: FloatVectorProperty(name="Bed (mm)", size=3, default=PRINTERS['RESIN']["bed"],
-                                   min=10.0, soft_max=1000.0, precision=0)
 
     # Results of the last Work Out Amounts (mm3), -1 when not worked out.
     cast_volume: FloatProperty(default=-1.0, options={'HIDDEN'})
@@ -184,10 +197,13 @@ def get_master(context):
 
 
 def printer(s):
-    """(fit, min wall, bed) of the chosen printer, in mm."""
+    """(fit, min wall, bed) of the chosen printer, in mm. The bed is the one
+    shared with Split and Scale & Fit."""
+    b = s.id_data.dots_bench
+    bed = (b.bed_x, b.bed_y, b.bed_z)
     if s.printer == 'RESIN':
-        return s.resin_fit, s.resin_wall, tuple(s.resin_bed)
-    return s.fdm_fit, s.fdm_wall, tuple(s.fdm_bed)
+        return s.resin_fit, s.resin_wall, bed
+    return s.fdm_fit, s.fdm_wall, bed
 
 
 classes = (MoldSettings,)

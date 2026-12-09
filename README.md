@@ -348,16 +348,23 @@ Making**, and in the pie menu. Work down the panel:
    normal Split cut planes. **Curved Parting** makes a surface that follows
    the widest outline when a flat plane can't; it's an ordinary mesh, so
    edit or sculpt it to move the line.
-4. **Materials & Amounts.** Pick the mold material (platinum or tin
-   silicone, plaster, or printed) and the cast material (concrete, plaster,
-   gypsum cement, slip, wax, resin, silicone). **Work Out Amounts** gives
+4. **Materials & Amounts.** Pick the mold material and the cast material.
+   Smooth-On's Dragon Skin (10 Fast, 10 Medium, 20, 30), Sorta-Clear (18,
+   37, 40), Mold Star (15 Slow, 30), Rebound 25, Ecoflex 00-30 and OOMOO 30
+   come with the numbers from Smooth-On's data pages, and the panel shows
+   each one's ratio, pot life, cure time and hardness. There are also
+   general platinum and tin silicones, plaster and printed molds. Casts:
+   concrete, plaster, gypsum cement, slip, wax, resin, silicone and
+   Smooth-On Crystal Clear 200. **Work Out Amounts** gives
    ml, grams, part A and B, and cost for one cast, a poured box with your
    wall thickness, and a brushed or poured skin. Open **Edit Mix Numbers**
    to put in your own data sheet's density, ratio, shrinkage and price: the
    presets are typical numbers, not your product's. Slip shrinks as it
    dries, so the panel tells you what to scale the master to.
-5. **Printer & Export.** FDM or resin, each with its own fit gap, minimum
-   wall and bed size. **Export Mold Pieces** writes the selected pieces as
+5. **Printer & Export.** Pick your printer (Bambu H2D, X1 Carbon, A1 mini,
+   Elegoo Mars 2 Pro, or Custom). It fills in the bed size, and it's the
+   same printer and bed as in Split and Scale & Fit, so you set it once.
+   FDM and resin each keep their own fit gap and minimum wall. **Export Mold Pieces** writes the selected pieces as
    one 3MF or an STL each, each laid on its biggest flat face, and warns
    about any piece too big for the bed.
 

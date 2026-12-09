@@ -6,7 +6,7 @@ import bpy
 from . import build, calc
 from .ops import plan_objects, preflight, master_size_mm
 from .settings import CAST_MATERIALS, MOLD_MATERIALS, get_master, printer, settings
-from ..core.panel import BenchPanel
+from ..core.panel import BenchPanel, draw_bed
 
 
 class DOTSBENCH_PT_mold(BenchPanel, bpy.types.Panel):
@@ -102,6 +102,21 @@ class DOTSBENCH_PT_mold_parting(_Sub, bpy.types.Panel):
                 planes, "" if planes == 1 else "s", ", 1 curved surface" if curved else ""))
 
 
+def _draw_note(layout, note):
+    """A material's note, broken into short lines for the sidebar."""
+    if note.startswith("Smooth-On data: "):
+        parts = note[len("Smooth-On data: "):].split(", ")
+        col = layout.column(align=True)
+        col.scale_y = 0.8
+        col.label(text=", ".join(parts[:2]))
+        col.label(text=", ".join(parts[2:]))
+    elif "Smooth-On" in note:
+        col = layout.column(align=True)
+        col.scale_y = 0.8
+        for line in note.split(": ", 1)[-1].split(", "):
+            col.label(text=line)
+
+
 def _draw_needs(layout, title, need, part_a, part_b):
     box = layout.box()
     col = box.column(align=True)
@@ -124,7 +139,9 @@ class DOTSBENCH_PT_mold_amounts(_Sub, bpy.types.Panel):
         layout = self.layout
         col = layout.column(align=True)
         col.prop(s, "mold_material", text="Mold")
+        _draw_note(col, MOLD_MATERIALS[s.mold_material][7])
         col.prop(s, "cast_material", text="Cast")
+        _draw_note(col, CAST_MATERIALS[s.cast_material][8])
         col.prop(s, "waste")
         layout.prop(s, "show_mix", icon='PREFERENCES')
         if s.show_mix:
@@ -147,7 +164,8 @@ class DOTSBENCH_PT_mold_amounts(_Sub, bpy.types.Panel):
             c.prop(s, "cast_mix_by")
             c.prop(s, "cast_shrink")
             c.prop(s, "cast_price")
-            box.label(text="Typical numbers: use your data sheet.", icon='INFO')
+            box.label(text="Presets: Smooth-On's data, or typical", icon='INFO')
+            box.label(text="numbers for the others. Check yours.")
         col = layout.column(align=True)
         col.prop(s, "box_wall")
         col.prop(s, "skin")
@@ -177,12 +195,12 @@ class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
     def draw(self, context):
         s = settings(context)
         layout = self.layout
+        draw_bed(layout, context)
         layout.prop(s, "printer", expand=True)
         col = layout.column(align=True)
         key = "resin" if s.printer == 'RESIN' else "fdm"
         col.prop(s, key + "_fit")
         col.prop(s, key + "_wall")
-        col.prop(s, key + "_bed")
         layout.operator("dots_bench.mold_export", icon='EXPORT')
         layout.label(text="Select the pieces first.")
 

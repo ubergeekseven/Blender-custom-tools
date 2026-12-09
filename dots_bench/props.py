@@ -9,6 +9,27 @@ def _is_mesh(_self, obj):
     return obj.type == 'MESH'
 
 
+# Printers: key: (label, 'FDM' or 'RESIN', build volume in mm, note).
+PRINTER_PRESETS = {
+    'CUSTOM': ("Custom", None, None, "Type the bed size in"),
+    'BAMBU_H2D': ("Bambu H2D", 'FDM', (325.0, 320.0, 325.0),
+                  "One nozzle; printing with both, the width is 300 mm"),
+    'BAMBU_X1C': ("Bambu X1 Carbon", 'FDM', (256.0, 256.0, 256.0), "Also P1S, P1P and A1"),
+    'BAMBU_A1_MINI': ("Bambu A1 mini", 'FDM', (180.0, 180.0, 180.0), ""),
+    'ELEGOO_MARS_2_PRO': ("Elegoo Mars 2 Pro", 'RESIN', (129.0, 80.0, 160.0), "Resin"),
+}
+
+
+def _apply_printer(self, _context):
+    p = PRINTER_PRESETS.get(self.printer_model)
+    if p is None or p[2] is None:
+        return
+    self.bed_x, self.bed_y, self.bed_z = p[2]
+    mold = getattr(self.id_data, "dots_bench_mold", None)
+    if mold is not None:
+        mold.printer = p[1]
+
+
 def _update_previews(self, context):
     # Imported lazily: ops_split imports this module.
     from .split import ops_split
@@ -152,6 +173,11 @@ class PrintSplitterSettings(bpy.types.PropertyGroup):
         ],
         default='FLAT')
 
+    printer_model: EnumProperty(
+        name="Printer",
+        items=[(k, v[0], v[3]) for k, v in PRINTER_PRESETS.items()],
+        default='BAMBU_X1C', update=_apply_printer,
+        description="Fills in the bed size. Shared by Scale & Fit, Split and Mold Making")
     bed_x: FloatProperty(name="Bed X (mm)", min=10.0, soft_max=1000.0, default=256.0,
                          description="Printer's build width; export warns about pieces that "
                                      "won't fit. 256 suits Bambu X1, P1 and A1")

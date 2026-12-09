@@ -3,7 +3,7 @@
 import bpy
 
 from ..core import sizing
-from ..core.panel import BenchPanel as _Panel
+from ..core.panel import BenchPanel as _Panel, draw_bed
 from ..core.units import bu_to_mm
 from .ops_split import get_target, pin_markers
 
@@ -150,13 +150,7 @@ class DOTSBENCH_PT_auto(_Panel, bpy.types.Panel):
     def draw(self, context):
         s = context.scene.dots_bench
         layout = self.layout
-        col = layout.column(align=True)
-        row = col.row(align=True)
-        row.label(text="Bed (mm)")
-        row.prop(s, "bed_x", text="")
-        row.prop(s, "bed_y", text="")
-        row.prop(s, "bed_z", text="")
-        col.prop(s, "bed_fill")
+        col = draw_bed(layout, context, fill=True)
         col.operator("dots_bench.suggest_cuts", icon='MOD_EXPLODE')
         col.prop(s, "auto_connectors")
         col.operator("dots_bench.split_all", icon='MOD_BOOLEAN')
@@ -177,13 +171,7 @@ class DOTSBENCH_PT_do_split(_Panel, bpy.types.Panel):
         col.scale_y = 1.4
         col.operator("dots_bench.split", icon='MOD_BOOLEAN')
         self.layout.operator("dots_bench.cut_face_down", icon='TRIA_DOWN_BAR')
-        s = context.scene.dots_bench
-        col = self.layout.column(align=True)
-        row = col.row(align=True)
-        row.label(text="Bed (mm)")
-        row.prop(s, "bed_x", text="")
-        row.prop(s, "bed_y", text="")
-        row.prop(s, "bed_z", text="")
+        col = draw_bed(self.layout, context)
         col.operator("dots_bench.export", icon='EXPORT')
 
 

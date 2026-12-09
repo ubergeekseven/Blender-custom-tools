@@ -2,7 +2,7 @@
 
 import bpy
 
-from ..core.panel import BenchPanel as _Panel
+from ..core.panel import BenchPanel as _Panel, draw_bed
 from ..core.units import bu_to_mm
 from . import body, landmarks, library, measure, references
 from . import head as head_mod
@@ -211,13 +211,7 @@ class DOTSBENCH_PT_fit(_Panel, bpy.types.Panel):
             _draw_import(layout, context, 'NONE')
             _draw_measure(layout, context)
         elif s.flow == 'BED':
-            col = layout.column(align=True)
-            row = col.row(align=True)
-            row.label(text="Bed (mm)")
-            row.prop(s, "bed_x", text="")
-            row.prop(s, "bed_y", text="")
-            row.prop(s, "bed_z", text="")
-            col.prop(s, "bed_fill")
+            col = draw_bed(layout, context, fill=True)
             col.prop(s, "bed_allow_turn")
             col.operator("dots_bench.scale_to_bed", icon='FULLSCREEN_ENTER')
 
