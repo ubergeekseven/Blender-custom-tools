@@ -17,6 +17,9 @@ pieces. (It used to be called Print Splitter.)
   plaster or concrete to mix. (Building the mold pieces themselves comes
   next.)
 * **Export:** 3MF or STL at true millimetre size for the slicer.
+* **My Library:** your own printers, materials, default settings and stamps,
+  kept in a folder you choose. Use a synced folder and every computer has
+  the same setup.
 
 Works with Blender 4.2 and newer as an extension, and should also work as a
 legacy add-on in 3.6 to 4.1 (5.1 and 5.2 are tested).
@@ -57,6 +60,8 @@ when the sidebar is closed.
 Edit > Preferences > Add-ons (or Get Extensions) > Dot's Bench:
 
 * **Show in the sidebar:** hide the areas you aren't using.
+* **Library Folder:** where your printers, materials, defaults and stamps
+  are kept (see My Library).
 * **Pie menu:** change its hotkey.
 
 Blender doesn't let an add-on colour its own sidebar tab: tab colours come from
@@ -374,6 +379,50 @@ collection, one per master, and are never treated as the master.
 The undercut check, air traps, curved parting and amounts are adapted from
 [EasyMold](https://github.com/M1STERS/EasyMold) (GPL-3.0-or-later), with thanks.
 
+## My Library
+
+Everything you add yourself is kept in one folder of plain files. Choose it
+in **My Library** (in the sidebar) or in the add-on's preferences. Choose a
+synced folder (NextCloud, Dropbox…) and point each computer at it: they all
+get the same printers, materials, defaults and stamps. To share your setup,
+give someone the folder, or just one file from it.
+
+```
+<your folder>/
+  README.txt
+  printers.json    your printers
+  materials.json   your mold and cast materials
+  defaults.json    the settings new files start with
+  stamps/          <name>.json settings and <name>.blend brush shape
+```
+
+Missing subfolders and files are made when you choose the folder; files
+already there are never overwritten. The add-on writes only when you press
+a Save or Delete button.
+
+* **Printers:** set the bed size, then press **+** beside the printer list
+  (in Split, Scale & Fit or Mold Making) and name it. It appears at the end
+  of every printer list. **-** removes the chosen one.
+* **Materials:** in Mold Making > Materials & Amounts, change the numbers
+  (Edit Mix Numbers), then press **+** beside Mold or Cast.
+* **Defaults:** set things up the way you like (printer, bed, split, stamp
+  and mold settings, your measurements), then press **Save as My Defaults**.
+  Every new file starts with them. **Load My Defaults** puts the current
+  file back to them.
+* **Stamps:** Stamp & Cut > Stamp Library > **Save This Stamp** keeps the
+  shape, size, depth, side into the surface and, for a custom shape, the
+  brush itself. Click a saved stamp to use it: its brush comes into the file
+  in a **Library Brushes** collection.
+* **Asset Browser:** **Show Stamps in Asset Browser** adds the stamps folder
+  to Blender's Asset Libraries, so saved brushes show with previews and can
+  be dragged in.
+
+The .json files can be edited by hand: a printer is
+`{"name": "My printer", "type": "FDM", "bed": [250, 210, 220]}`.
+
+The folder setting itself is stored with Blender's preferences, so it is set
+once on each computer.
+
 ## Units
 
 Settings are in millimetres. By default one Blender unit is one millimetre,
@@ -402,10 +451,12 @@ Tests run in real Blender, without a window:
 blender -b --factory-startup --python tests/test_fit_split.py
 blender -b --factory-startup --python tests/test_stamp.py
 blender -b --factory-startup --python tests/test_mold.py
+blender -b --factory-startup --python tests/test_library.py
 # or, with the PyPI module (pip install bpy):
 python tests/test_fit_split.py
 python tests/test_stamp.py
 python tests/test_mold.py
+python tests/test_library.py
 ```
 
 ## Code layout
@@ -413,7 +464,7 @@ python tests/test_mold.py
 ```
 dots_bench/
   __init__.py      registers everything, in sidebar order
-  prefs.py         add-on preferences (areas shown, pie hotkey)
+  prefs.py         add-on preferences (areas shown, library folder, pie hotkey)
   props.py         settings shared by Scale & Fit and Split
   popout.py        pie menu, pop-out panels, Stamp Settings dialog
   core/            units, mesh helpers, size guards, panel base
@@ -421,6 +472,7 @@ dots_bench/
   split/           Split for Printing and export
   stamp/           Stamp & Cut
   mold/            Mold Making
+  userlib/         My Library: your printers, materials, defaults, stamps
 ```
 
 A new area is a folder with its own `register()`/`unregister()`, added to

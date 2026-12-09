@@ -3,6 +3,7 @@ from bpy.props import (BoolProperty, EnumProperty, FloatProperty, IntProperty,
                        PointerProperty)
 
 from .fit import library
+from .userlib import store
 
 
 def _is_mesh(_self, obj):
@@ -23,8 +24,34 @@ PRINTER_PRESETS = {
 }
 
 
+def printer_preset(key):
+    """(label, type, bed, note) of a built-in printer or one of yours."""
+    if key in PRINTER_PRESETS:
+        return PRINTER_PRESETS[key]
+    for p in store.printers():
+        if store.user_key(p["name"]) == key:
+            return (p["name"], p["type"], tuple(p["bed"]), p["note"] or "From your library")
+    return None
+
+
+_printer_items = []  # Blender needs the strings kept alive
+
+
+def _printer_enum(_self, _context):
+    items = [(k, v[0], v[3], 'NONE', i) for i, (k, v) in enumerate(PRINTER_PRESETS.items())]
+    mine = store.printers()
+    if mine:
+        items.append(None)
+        items += [(store.user_key(p["name"]), p["name"],
+                   "%s, %g × %g × %g mm. %s" % ((p["type"],) + tuple(p["bed"]) +
+                                               (p["note"] or "From your library",)),
+                   'USER', store.user_number(p["name"])) for p in mine]
+    _printer_items[:] = items
+    return items
+
+
 def _apply_printer(self, _context):
-    p = PRINTER_PRESETS.get(self.printer_model)
+    p = printer_preset(self.printer_model)
     if p is None or p[2] is None:
         return
     self.bed_x, self.bed_y, self.bed_z = p[2]
@@ -178,9 +205,10 @@ class PrintSplitterSettings(bpy.types.PropertyGroup):
 
     printer_model: EnumProperty(
         name="Printer",
-        items=[(k, v[0], v[3]) for k, v in PRINTER_PRESETS.items()],
-        default='BAMBU_X1C', update=_apply_printer,
-        description="Fills in the bed size. Shared by Scale & Fit, Split and Mold Making")
+        items=_printer_enum, default=list(PRINTER_PRESETS).index('BAMBU_X1C'),
+        update=_apply_printer,
+        description="Fills in the bed size. Shared by Scale & Fit, Split and Mold Making. "
+        "Your own printers, saved with +, are at the end")
     bed_x: FloatProperty(name="Bed X (mm)", min=10.0, soft_max=1000.0, default=256.0,
                          description="Printer's build width; export warns about pieces that "
                                      "won't fit. 256 suits Bambu X1, P1 and A1")

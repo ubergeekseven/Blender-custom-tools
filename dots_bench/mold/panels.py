@@ -5,7 +5,7 @@ import bpy
 
 from . import build, calc
 from .ops import plan_objects, preflight, master_size_mm
-from .settings import CAST_MATERIALS, MOLD_MATERIALS, get_master, printer, settings
+from .settings import get_master, material_info, printer, settings
 from ..core.panel import BenchPanel, draw_bed
 
 
@@ -129,6 +129,17 @@ def _draw_needs(layout, title, need, part_a, part_b):
         col.label(text="Costs about %.2f" % need['cost'])
 
 
+def _material_row(layout, s, kind):
+    """Material list with + (save to your library) and - (remove yours)."""
+    from ..userlib.ops import draw_add_remove
+    attr = "mold_material" if kind == 'MOLD' else "cast_material"
+    row = layout.row(align=True)
+    row.prop(s, attr, text="Mold" if kind == 'MOLD' else "Cast")
+    draw_add_remove(row, "dots_bench.library_save_material",
+                    "dots_bench.library_remove_material",
+                    getattr(s, attr).startswith("USER_"), kind=kind)
+
+
 class DOTSBENCH_PT_mold_amounts(_Sub, bpy.types.Panel):
     bl_label = "Materials & Amounts"
     bl_options = {'DEFAULT_CLOSED'}
@@ -138,15 +149,15 @@ class DOTSBENCH_PT_mold_amounts(_Sub, bpy.types.Panel):
         master = get_master(context)
         layout = self.layout
         col = layout.column(align=True)
-        col.prop(s, "mold_material", text="Mold")
-        _draw_note(col, MOLD_MATERIALS[s.mold_material][7])
-        col.prop(s, "cast_material", text="Cast")
-        _draw_note(col, CAST_MATERIALS[s.cast_material][8])
+        _material_row(col, s, 'MOLD')
+        _draw_note(col, material_info('MOLD', s.mold_material)[7])
+        _material_row(col, s, 'CAST')
+        _draw_note(col, material_info('CAST', s.cast_material)[8])
         col.prop(s, "waste")
         layout.prop(s, "show_mix", icon='PREFERENCES')
         if s.show_mix:
             box = layout.box()
-            box.label(text=MOLD_MATERIALS[s.mold_material][0])
+            box.label(text=material_info('MOLD', s.mold_material)[0])
             c = box.column(align=True)
             c.prop(s, "mold_density")
             row = c.row(align=True)
@@ -155,7 +166,7 @@ class DOTSBENCH_PT_mold_amounts(_Sub, bpy.types.Panel):
             c.prop(s, "mold_mix_by")
             c.prop(s, "mold_price")
             box = layout.box()
-            box.label(text=CAST_MATERIALS[s.cast_material][0])
+            box.label(text=material_info('CAST', s.cast_material)[0])
             c = box.column(align=True)
             c.prop(s, "cast_density")
             row = c.row(align=True)
@@ -166,19 +177,20 @@ class DOTSBENCH_PT_mold_amounts(_Sub, bpy.types.Panel):
             c.prop(s, "cast_price")
             box.label(text="Presets: Smooth-On's data, or typical", icon='INFO')
             box.label(text="numbers for the others. Check yours.")
+            box.label(text="+ beside a material saves your numbers.")
         col = layout.column(align=True)
         col.prop(s, "box_wall")
         col.prop(s, "skin")
         layout.operator("dots_bench.mold_amounts", icon='MOD_FLUIDSIM')
         if s.amounts_for != master.name or s.cast_volume < 0:
             return
-        _draw_needs(layout, "One cast (%s)" % CAST_MATERIALS[s.cast_material][0].lower(),
+        _draw_needs(layout, "One cast (%s)" % material_info('CAST', s.cast_material)[0].lower(),
                     calc.cast_needs(s, s.cast_volume), s.cast_part_a, s.cast_part_b)
         if s.cast_shrink > 0:
             layout.label(text="Scale the master to %.1f%% for shrinkage"
                          % (calc.shrink_scale(s.cast_shrink) * 100), icon='INFO')
         if s.mold_material != 'PRINTED':
-            name = MOLD_MATERIALS[s.mold_material][0].lower()
+            name = material_info('MOLD', s.mold_material)[0].lower()
             _draw_needs(layout, "Poured box, %.0f mm walls (%s)" % (s.box_wall, name),
                         calc.mold_needs(s, s.box_volume), s.mold_part_a, s.mold_part_b)
             if s.skin_volume >= 0:

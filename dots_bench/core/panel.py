@@ -22,7 +22,12 @@ def draw_bed(layout, context, fill=False):
     """Printer choice and bed size, the same everywhere they appear."""
     s = context.scene.dots_bench
     col = layout.column(align=True)
-    col.prop(s, "printer_model", text="")
+    row = col.row(align=True)
+    row.prop(s, "printer_model", text="")
+    row.operator("dots_bench.library_save_printer", text="", icon='ADD')
+    sub = row.row(align=True)
+    sub.enabled = s.printer_model.startswith("USER_")
+    sub.operator("dots_bench.library_remove_printer", text="", icon='REMOVE')
     row = col.row(align=True)
     row.label(text="Bed (mm)")
     row.prop(s, "bed_x", text="")

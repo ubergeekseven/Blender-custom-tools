@@ -7,6 +7,7 @@ sheet of the product you use and type its numbers in.
 """
 
 import bpy
+from ..userlib import store
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty,
                        PointerProperty, StringProperty)
 
@@ -66,19 +67,54 @@ CAST_MATERIALS = {
 }
 
 
+def material_info(kind, key):
+    """The preset tuple of a 'MOLD' or 'CAST' material, built in or from your
+    library, in the same shape as MOLD_MATERIALS / CAST_MATERIALS. A choice
+    no longer there gives a stand-in called "(not in your library)"."""
+    table = MOLD_MATERIALS if kind == 'MOLD' else CAST_MATERIALS
+    if key in table:
+        return table[key]
+    for m in store.materials(kind.lower()):
+        if store.user_key(m["name"]) == key:
+            note = m["note"] or "From your library"
+            base = (m["name"], m["density"], m["part_a"], m["part_b"], m["mix_by"],
+                    m["name_a"], m["name_b"])
+            return base + ((m["shrink"], note) if kind == 'CAST' else (note,))
+    gone = ("(not in your library)", 1.0, 1.0, 0.0, 'WEIGHT', "Part A", "Part B")
+    return gone + ((0.0, "") if kind == 'CAST' else ("",))
+
+
+_enum_items = {'MOLD': [], 'CAST': []}  # Blender needs the strings kept alive
+
+
+def _material_enum(kind):
+    table = MOLD_MATERIALS if kind == 'MOLD' else CAST_MATERIALS
+    note = 7 if kind == 'MOLD' else 8
+
+    def items(_self, _context):
+        out = [(k, v[0], v[note], 'NONE', i) for i, (k, v) in enumerate(table.items())]
+        mine = store.materials(kind.lower())
+        if mine:
+            out.append(None)
+            out += [(store.user_key(m["name"]), m["name"], m["note"] or "From your library",
+                     'USER', store.user_number(m["name"])) for m in mine]
+        _enum_items[kind][:] = out
+        return out
+    return items
+
 
 def _apply_mold_material(self, _context):
-    m = MOLD_MATERIALS.get(self.mold_material)
-    if m is None:
+    if not self.mold_material:
         return
+    m = material_info('MOLD', self.mold_material)
     (_label, self.mold_density, self.mold_mix_a, self.mold_mix_b, self.mold_mix_by,
      self.mold_part_a, self.mold_part_b, _note) = m
 
 
 def _apply_cast_material(self, _context):
-    m = CAST_MATERIALS.get(self.cast_material)
-    if m is None:
+    if not self.cast_material:
         return
+    m = material_info('CAST', self.cast_material)
     (_label, self.cast_density, self.cast_mix_a, self.cast_mix_b, self.cast_mix_by,
      self.cast_part_a, self.cast_part_b, self.cast_shrink, _note) = m
 
@@ -128,8 +164,9 @@ class MoldSettings(bpy.types.PropertyGroup):
     # Amounts.
     mold_material: EnumProperty(
         name="Mold Material",
-        items=[(k, v[0], v[7]) for k, v in MOLD_MATERIALS.items()],
-        default='DS20', update=_apply_mold_material)
+        items=_material_enum('MOLD'), default=list(MOLD_MATERIALS).index('DS20'),
+        update=_apply_mold_material,
+        description="What the mold is made of. Your own, saved with +, are at the end")
     mold_density: FloatProperty(name="Density (g/ml)", default=1.08, min=0.0, precision=3)
     mold_mix_a: FloatProperty(name="Part A", default=1.0, min=0.0)
     mold_mix_b: FloatProperty(name="Part B", default=1.0, min=0.0)
@@ -140,8 +177,9 @@ class MoldSettings(bpy.types.PropertyGroup):
 
     cast_material: EnumProperty(
         name="Cast Material",
-        items=[(k, v[0], v[8]) for k, v in CAST_MATERIALS.items()],
-        default='CONCRETE', update=_apply_cast_material)
+        items=_material_enum('CAST'), default=list(CAST_MATERIALS).index('CONCRETE'),
+        update=_apply_cast_material,
+        description="What is poured into the mold. Your own, saved with +, are at the end")
     cast_density: FloatProperty(name="Density (g/ml)", default=2.3, min=0.0, precision=3)
     cast_mix_a: FloatProperty(name="Part A", default=1.0, min=0.0)
     cast_mix_b: FloatProperty(name="Part B", default=0.0, min=0.0)
