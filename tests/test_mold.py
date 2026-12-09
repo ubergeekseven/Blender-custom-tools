@@ -378,6 +378,146 @@ def test_panels_draw():
     assert labels is not None
 
 
+def _pieces(obj):
+    from dots_bench.mold import box
+    return {o[box.PART]: o for o in box.box_pieces(obj)}
+
+
+def _bounds(obj):
+    co = np.array([obj.matrix_world @ v.co for v in obj.data.vertices])
+    return co.min(0), co.max(0)
+
+
+def test_contour_of_a_circle():
+    from dots_bench.mold import box
+    xs = np.arange(-20, 21) * 1.0
+    gx, gy = np.meshgrid(xs, xs, indexing='ij')
+    loops = box.contour(np.hypot(gx, gy), -20.0, -20.0, 1.0, 10.0)
+    assert len(loops) == 1
+    p = np.array(loops[0])
+    close(np.hypot(p[:, 0], p[:, 1]).mean(), 10.0, 0.05)
+    close(abs(box.loop_area(loops[0])), math.pi * 100, math.pi * 100 * 0.01)
+
+
+def test_open_square_box_around_a_cube():
+    ctx = reset()
+    obj = cube("Master", 20.0)
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_shape = 'OPEN', 'RECT'
+    s.box_wall, s.box_shell, s.seal_depth = 10.0, 3.0, 0.6
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    parts = _pieces(obj)
+    assert set(parts) == {'RING', 'BASE'}, parts
+    for o in parts.values():
+        assert box_closed(o), o.name
+    lo, hi = _bounds(parts['RING'])
+    close(hi[0] - lo[0], 20 + 2 * 10 + 2 * 3, 1e-4)
+    close(hi[2], 10 + 10, 1e-4)
+    # Silicone: the inside of the box less the master above the seal.
+    close(s.box_silicone, 40 * 40 * (30 - 0.6) - 400 * (20 - 0.6), 1.0)
+    # The base has the seal recess: 0.6 mm of the master's foot.
+    blo, bhi = _bounds(parts['BASE'])
+    close(bhi[2], -10 + 0.6, 1e-4)
+    fit = s.fdm_fit
+    plate = (40 + 6 + 2 * fit + 8) ** 2 * (1.5 + 3)
+    groove = ((46 + 2 * fit) ** 2 - (40 - 2 * fit) ** 2) * 1.5
+    close(calc.mesh_volume(parts['BASE'].data), plate - groove - 400 * 0.6, 1.0)
+    # Building again replaces the pieces.
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    assert len(_pieces(obj)) == 2 and len(ops.plan_objects(obj, 'BOX_PIECE')) == 2
+    assert bpy.ops.dots_bench.mold_clear_box() == {'FINISHED'}
+    assert not ops.plan_objects(obj, 'BOX_PIECE')
+
+
+def box_closed(obj):
+    from dots_bench.mold import box
+    return box.is_closed(obj)
+
+
+def test_shape_following_box_saves_silicone():
+    ctx = reset()
+    obj = frustum(10.0, 10.0, 20.0, name="Master")   # a cylinder, r 10
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_wall, s.seal_depth = 'OPEN', 8.0, 0.0
+    s.box_shape = 'RECT'
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    square = s.box_silicone
+    s.box_shape = 'FOLLOW'
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    assert s.box_silicone < square * 0.9, (s.box_silicone, square)
+    ring = _pieces(obj)['RING']
+    assert box_closed(ring)
+    # The inside of the walls is round, at least the silicone thickness out.
+    co = np.array([v.co[:] for v in ring.data.vertices])
+    r = np.hypot(co[:, 0], co[:, 1])
+    close(r.min(), 18.0, 1.2)
+    assert r.min() >= 18.0 - 0.05, r.min()
+    close(r.max(), 18.0 + 3.0, 1.2)
+
+
+def test_two_part_box_with_board_keys_and_spout():
+    ctx = reset()
+    bm = sphere(10.0)
+    obj = link("Master", bm)
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_shape = 'TWO_PART', 'RECT'
+    s.box_wall, s.key_count, s.key_size = 10.0, 4, 5.0
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    parts = {o[__import__('dots_bench.mold.box', fromlist=['PART']).PART]: o
+             for o in ops.plan_objects(obj, 'BOX_PIECE')}
+    assert {'RING', 'BASE', 'BOARD', 'SPOUT'} <= set(parts), parts
+    board = parts['BOARD']
+    assert box_closed(board)
+    lo, hi = _bounds(board)
+    close(hi[2], 0.0, 0.05)       # the widest outline of a sphere
+    close(lo[2], -20.0, 1e-4)     # silicone thickness under the master
+    side = 40 - 2 * s.fdm_fit
+    half_ball = 2 / 3 * math.pi * 1000
+    keys = 4 * 2 / 3 * math.pi * 2.5 ** 3
+    vol = calc.mesh_volume(board.data)
+    close(vol, side * side * 20 - half_ball - keys, (side * side * 20) * 0.01)
+    # The spout stands on top of the ball and reaches past the top.
+    slo, shi = _bounds(parts['SPOUT'])
+    close(shi[2], 20.0 + 3.0, 1e-3)
+    assert 9.0 < slo[2] < 10.0, slo
+    assert box_closed(parts['SPOUT'])
+    # The halves add up.
+    total = 40 * 40 * 40 - 4 / 3 * math.pi * 1000
+    assert s.box_silicone < total and s.box_silicone > total * 0.97
+    close(s.box_first, total / 2, total * 0.03)
+    from test_fit_split import _Layout
+    from dots_bench.mold import panels
+    s.show_box_steps = True
+    holder = type("Holder", (), {})()
+    holder.layout = _Layout()
+    panels.DOTSBENCH_PT_mold_box.draw(holder, ctx)
+    labels = [t for _a, t in holder.layout.log]
+    assert "First half (Dragon Skin 20)" in labels and "Second half" in labels, labels
+
+
+def test_two_part_box_follows_a_curved_parting():
+    ctx = reset()
+    obj = cube("Master", 20.0)
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_shape, s.add_spout, s.key_count = 'TWO_PART', 'FOLLOW', False, 3
+    assert bpy.ops.dots_bench.mold_curved_parting() == {'FINISHED'}
+    surf = ops.plan_objects(obj, 'PARTING_SURFACE')[0]
+    surf.location.z += 2.0
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    board = _pieces(obj)['BOARD']
+    assert box_closed(board)
+    lo, hi = _bounds(board)
+    close(hi[2], 2.0, 0.05)
+
+
+def test_hollow_master():
+    ctx = reset()
+    obj = cube("Master", 20.0)
+    ctx.scene.dots_bench.hollow_wall = 2.0
+    assert bpy.ops.dots_bench.mold_hollow_master() == {'FINISHED'}
+    close(calc.mesh_volume(obj.data), 8000 - 16 ** 3, 5.0)
+
+
 def main():
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     failed = 0

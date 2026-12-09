@@ -1,5 +1,5 @@
 """Mold Making sidebar panels, in the order the work goes: master, direction,
-parting, amounts, printer and export."""
+parting, silicone box, amounts, printer and export."""
 
 import bpy
 
@@ -100,6 +100,93 @@ class DOTSBENCH_PT_mold_parting(_Sub, bpy.types.Panel):
         if planes or curved:
             layout.label(text="%d flat plane%s%s" % (
                 planes, "" if planes == 1 else "s", ", 1 curved surface" if curved else ""))
+
+
+OPEN_STEPS = (
+    "1. Glue the master into the base's",
+    "   recess, flat back down.",
+    "2. Sit the walls in the groove; seal",
+    "   the seam with clay or hot glue.",
+    "3. Spray release; pour slowly into a",
+    "   corner, not over the master.",
+    "4. Once cured, lift off the walls and",
+    "   peel out the master.",
+)
+
+TWO_STEPS = (
+    "1. Glue the spout and vents on the",
+    "   master; set it in the board.",
+    "2. Board into the walls, walls into",
+    "   the base's groove; seal the seam.",
+    "3. Spray release; pour the first half.",
+    "4. Turn it over, take off the base",
+    "   and push the board out.",
+    "5. Brush release on the silicone (it",
+    "   sticks to itself!), pour the second.",
+    "6. Part the halves, pull the spout and",
+    "   vents: their holes are the channels.",
+)
+
+
+class DOTSBENCH_PT_mold_box(_Sub, bpy.types.Panel):
+    bl_label = "Silicone Box"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        from .box import box_pieces
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        layout.prop(s, "box_type", expand=True)
+        layout.prop(s, "box_shape", expand=True)
+        col = layout.column(align=True)
+        col.prop(s, "box_wall", text="Silicone")
+        col.prop(s, "box_shell")
+        two = s.box_type == 'TWO_PART'
+        if two:
+            col = layout.column(align=True)
+            row = col.row(align=True)
+            row.prop(s, "key_count")
+            row.prop(s, "key_size", text="Size")
+            col.prop(s, "add_spout")
+            if s.add_spout:
+                row = col.row(align=True)
+                row.prop(s, "spout_d")
+                row.prop(s, "vent_d")
+            if s.direction[-1] != 'Z':
+                layout.label(text="Two parts split up and down (Z)", icon='INFO')
+        else:
+            layout.prop(s, "seal_depth")
+        row = layout.row(align=True)
+        row.scale_y = 1.3
+        row.operator("dots_bench.mold_build_box", icon='MOD_BUILD')
+        pieces = box_pieces(master)
+        if pieces:
+            row.operator("dots_bench.mold_clear_box", text="", icon='X')
+        if pieces and s.box_for == master.name and s.box_silicone >= 0:
+            name = material_info('MOLD', s.mold_material)[0]
+            if two and s.box_first >= 0:
+                _draw_needs(layout, "First half (%s)" % name,
+                            calc.mold_needs(s, s.box_first), s.mold_part_a, s.mold_part_b)
+                _draw_needs(layout, "Second half",
+                            calc.mold_needs(s, s.box_silicone - s.box_first),
+                            s.mold_part_a, s.mold_part_b)
+            else:
+                _draw_needs(layout, "Silicone (%s)" % name,
+                            calc.mold_needs(s, s.box_silicone), s.mold_part_a, s.mold_part_b)
+            layout.label(text="%d pieces to print: select, then" % len(pieces))
+            layout.label(text="Printer & Export.")
+        layout.prop(s, "show_box_steps", icon='HELP')
+        if s.show_box_steps:
+            col = layout.box().column(align=True)
+            col.scale_y = 0.8
+            for line in (TWO_STEPS if two else OPEN_STEPS):
+                col.label(text=line)
+        col = layout.column(align=True)
+        col.label(text="Print the master with less material:")
+        row = col.row(align=True)
+        row.prop(context.scene.dots_bench, "hollow_wall", text="Wall")
+        row.operator("dots_bench.mold_hollow_master", text="Hollow")
 
 
 def _draw_note(layout, note):
@@ -218,7 +305,7 @@ class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
 
 
 classes = (DOTSBENCH_PT_mold, DOTSBENCH_PT_mold_direction, DOTSBENCH_PT_mold_parting,
-           DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
+           DOTSBENCH_PT_mold_box, DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
 
 
 def register():

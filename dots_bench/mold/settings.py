@@ -9,7 +9,7 @@ sheet of the product you use and type its numbers in.
 import bpy
 from ..userlib import store
 from bpy.props import (BoolProperty, EnumProperty, FloatProperty, FloatVectorProperty,
-                       PointerProperty, StringProperty)
+                       IntProperty, PointerProperty, StringProperty)
 
 # Mold materials: what the mold itself is made of, when it isn't printed.
 # key: (label, density g/ml, part A, part B, mix by, name of A, name of B, note)
@@ -201,6 +201,46 @@ class MoldSettings(bpy.types.PropertyGroup):
         description="Silicone thickness for a skin under a hard shell (mm)")
     show_mix: BoolProperty(name="Edit Mix Numbers", default=False)
 
+    # Poured silicone box.
+    box_type: EnumProperty(
+        name="Box",
+        items=[('OPEN', "One Piece", "Open-backed mold: the master's flat back sits on the "
+                "floor and the cast is poured into the open back"),
+               ('TWO_PART', "Two Part", "Closed mold in two halves: the first is poured "
+                "against a printed parting board, the second against the first")],
+        default='OPEN')
+    box_shape: EnumProperty(
+        name="Walls",
+        items=[('FOLLOW', "Follow Shape", "Walls follow the master's outline at the "
+                "silicone thickness: less silicone"),
+               ('RECT', "Square", "A plain rectangular box: simpler, more silicone")],
+        default='FOLLOW')
+    box_shell: FloatProperty(
+        name="Printed Wall", default=3.0, min=0.8, soft_max=10.0, precision=1,
+        description="Thickness of the printed walls and base (mm)")
+    seal_depth: FloatProperty(
+        name="Seal", default=0.6, min=0.0, soft_max=3.0, precision=1,
+        description="How far the master sits down into a recess in the base, so silicone "
+        "can't creep under it (mm). The cast comes out this much shorter. 0: no recess")
+    key_count: IntProperty(
+        name="Keys", default=4, min=0, max=12,
+        description="Round keys in the parting board that line the two halves up")
+    key_size: FloatProperty(
+        name="Key Size", default=6.0, min=1.0, soft_max=20.0, precision=1,
+        description="Diameter of the keys (mm). Keep it under about half the silicone")
+    add_spout: BoolProperty(
+        name="Pour Spout & Vents", default=True,
+        description="Print a pour spout for the highest air trap and a vent for each "
+        "other one above the parting, to glue on the master before pouring")
+    spout_d: FloatProperty(
+        name="Spout", default=12.0, min=2.0, soft_max=40.0, precision=1,
+        description="Diameter of the pour spout at the top (mm); it narrows to half at "
+        "the master")
+    vent_d: FloatProperty(
+        name="Vent", default=3.0, min=1.0, soft_max=10.0, precision=1,
+        description="Diameter of the vents (mm)")
+    show_box_steps: BoolProperty(name="How to Pour", default=False)
+
     # Printer.
     printer: EnumProperty(
         name="Printer",
@@ -220,6 +260,10 @@ class MoldSettings(bpy.types.PropertyGroup):
     box_volume: FloatProperty(default=-1.0, options={'HIDDEN'})
     skin_volume: FloatProperty(default=-1.0, options={'HIDDEN'})
     amounts_for: StringProperty(default="", options={'HIDDEN'})
+    # Results of the last Build Box (mm3).
+    box_silicone: FloatProperty(default=-1.0, options={'HIDDEN'})
+    box_first: FloatProperty(default=-1.0, options={'HIDDEN'})
+    box_for: StringProperty(default="", options={'HIDDEN'})
 
 
 def settings(context):

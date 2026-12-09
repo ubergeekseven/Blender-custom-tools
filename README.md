@@ -13,9 +13,9 @@ pieces. (It used to be called Print Splitter.)
 * **Stamp & Cut:** click exact-size holes, slots or your own shapes onto a
   model (or fill an area with them) and cut them out or add them on.
 * **Mold Making:** check a master for undercuts and air traps, find the way
-  it comes out, lay out the parting, and work out how much silicone,
-  plaster or concrete to mix. (Building the mold pieces themselves comes
-  next.)
+  it comes out, lay out the parting, work out how much silicone,
+  plaster or concrete to mix, and build a printed box to pour silicone in
+  (one piece or two part, square or following the master's shape).
 * **Export:** 3MF or STL at true millimetre size for the slicer.
 * **My Library:** your own printers, materials, default settings and stamps,
   kept in a folder you choose. Use a synced folder and every computer has
@@ -327,8 +327,9 @@ to make it watertight, or turn *Live Result* off while you place stamps.
 
 ## Mold Making
 
-The first part of making molds in Blender: everything you decide before
-the mold pieces get built. It's on the **Dot's Bench** tab under **Mold
+Everything you decide before a mold gets made, then the printed box to
+pour a silicone mold in. More mold types (skins with hard shells, printed
+molds for concrete and plaster, slip and wax) come next. It's on the **Dot's Bench** tab under **Mold
 Making**, and in the pie menu. Work down the panel:
 
 1. **Master.** Select the model (or pick it in **Master**). The panel shows
@@ -353,7 +354,28 @@ Making**, and in the pie menu. Work down the panel:
    normal Split cut planes. **Curved Parting** makes a surface that follows
    the widest outline when a flat plane can't; it's an ordinary mesh, so
    edit or sculpt it to move the line.
-4. **Materials & Amounts.** Pick the mold material and the cast material.
+4. **Silicone Box.** Builds the printed pieces of a box to pour silicone
+   into round the master:
+   * **One Piece**: for a master with a flat back. The back sits down into
+     a shallow recess in the base (**Seal**, 0.6 mm), so silicone can't
+     creep under it; the cast comes out that much shorter. The cast is
+     poured into the open back.
+   * **Two Part**: a closed mold in two halves. The master sits half sunk in
+     a printed **parting board** at the parting from step 3 (the curved
+     surface, a level parting plane, or else the widest outline). Round
+     **Keys** in the board line the halves up. **Pour Spout & Vents** makes
+     a tapered spout for the highest air trap and a thin vent for each other
+     one above the parting, each shaped to sit on the master: glue them on
+     before pouring. Two-part boxes always part up and down (Z).
+   * **Follow Shape** walls follow the master's outline at the silicone
+     thickness and use much less silicone than **Square**.
+
+   The walls are a ring that sits in a groove in the base plate; seal the
+   seam with clay or hot glue. The panel shows how much silicone to mix
+   (for each half of a two-part mold), and **How to Pour** lists the steps.
+   **Hollow** makes the master a closed shell to print it with less
+   material (no drain hole, so silicone can't get in).
+5. **Materials & Amounts.** Pick the mold material and the cast material.
    Smooth-On's Dragon Skin (10 Fast, 10 Medium, 20, 30), Sorta-Clear (18,
    37, 40), Mold Star (15 Slow, 30), Rebound 25, Ecoflex 00-30 and OOMOO 30
    come with the numbers from Smooth-On's data pages, and the panel shows
@@ -366,14 +388,14 @@ Making**, and in the pie menu. Work down the panel:
    to put in your own data sheet's density, ratio, shrinkage and price: the
    presets are typical numbers, not your product's. Slip shrinks as it
    dries, so the panel tells you what to scale the master to.
-5. **Printer & Export.** Pick your printer (Bambu H2D, X1 Carbon, A1 mini,
+6. **Printer & Export.** Pick your printer (Bambu H2D, H2C, H3C, X1 Carbon, A1 mini,
    Elegoo Mars 2 Pro, or Custom). It fills in the bed size, and it's the
    same printer and bed as in Split and Scale & Fit, so you set it once.
    FDM and resin each keep their own fit gap and minimum wall. **Export Mold Pieces** writes the selected pieces as
    one 3MF or an STL each, each laid on its biggest flat face, and warns
    about any piece too big for the bed.
 
-All the plan objects (draft map, markers, partings) go in a **Mold Plans**
+All the plan objects (draft map, markers, partings, box pieces) go in a **Mold Plans**
 collection, one per master, and are never treated as the master.
 
 The undercut check, air traps, curved parting and amounts are adapted from

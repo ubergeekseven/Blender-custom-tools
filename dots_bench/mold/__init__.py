@@ -7,9 +7,9 @@ phase. Parts are adapted from EasyMold (GPL-3.0-or-later); see the file
 headers.
 """
 
-from . import ops, panels, settings
+from . import box, ops, panels, settings
 
-modules = (settings, ops, panels)
+modules = (settings, ops, box, panels)
 
 
 def register():
