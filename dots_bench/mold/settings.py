@@ -238,7 +238,7 @@ class MoldSettings(bpy.types.PropertyGroup):
         description="Diameter of the keys (mm). Keep it under about half the silicone")
     add_spout: BoolProperty(
         name="Pour Spout & Vents", default=True,
-        description="Print a pour spout for the highest air trap and a vent for each "
+        description="Print a pour spout for your pour point (or the highest air trap) and a vent for each "
         "other one above the parting, to glue on the master before pouring")
     spout_d: FloatProperty(
         name="Spout", default=12.0, min=2.0, soft_max=40.0, precision=1,
@@ -310,6 +310,19 @@ class MoldSettings(bpy.types.PropertyGroup):
         description="Arms from the core that bolt to a flange round the top, so it can't "
         "move or float up in the wet mix")
     show_printed_steps: BoolProperty(name="How to Pour", default=False)
+
+    # Pouring suggestions.
+    fill_from: EnumProperty(
+        name="Fill From",
+        items=[('TOP', "Top", "Pour in from above: at the open top's middle, or the "
+                "highest point with a clear way up"),
+               ('BOTTOM', "Bottom", "Fill from the bottom, at a low, thick section, so the "
+                "liquid pushes the air up ahead of it (good for resin and silicone)")],
+        default='TOP')
+    fill_res: IntProperty(
+        name="Detail", default=48, min=16, max=160,
+        description="Fill preview cells along the master's longest side: more finds "
+        "smaller pockets but takes longer")
 
     # Plaster mold for slip casting.
     slip_type: EnumProperty(
@@ -398,6 +411,13 @@ class MoldSettings(bpy.types.PropertyGroup):
     wax_volume: FloatProperty(default=0.0, options={'HIDDEN'})
     wax_investment: FloatProperty(default=0.0, options={'HIDDEN'})
     wax_feeds: StringProperty(default="", options={'HIDDEN'})
+    ways_up: StringProperty(default="", options={'HIDDEN'})
+    ways_up_for: StringProperty(default="", options={'HIDDEN'})
+    fill_for: StringProperty(default="", options={'HIDDEN'})
+    fill_used: StringProperty(default="", options={'HIDDEN'})
+    fill_trapped: FloatProperty(default=0.0, options={'HIDDEN'})
+    fill_cavity: FloatProperty(default=0.0, options={'HIDDEN'})
+    fill_pockets: IntProperty(default=0, options={'HIDDEN'})
 
 
 def settings(context):

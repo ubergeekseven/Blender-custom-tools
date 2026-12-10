@@ -12,7 +12,7 @@ pieces. (It used to be called Print Splitter.)
   work out the cuts that make a big model fit your bed, and hollow pieces.
 * **Stamp & Cut:** click exact-size holes, slots or your own shapes onto a
   model (or fill an area with them) and cut them out or add them on.
-* **Mold Making:** check a master for undercuts and air traps, find the way
+* **Mold Making:** check a master for undercuts and air traps, preview how it fills, find the way
   it comes out, lay out the parting, work out how much silicone,
   plaster or concrete to mix, and build the printed parts of a silicone
   mold (a box to pour it in, or a hard shell round a silicone skin), a
@@ -346,18 +346,33 @@ Making**, and in the pie menu. Work down the panel:
    direction. **Check Draft** colours the master: green releases, yellow
    drags (walls with less than the **Min Draft** angle), red locks the mold
    (undercuts). **Best** tries every direction and keeps the one with the
-   least red. **Find Air Traps** marks the high points where air stays
-   trapped as the mold fills from below, with the model poured as it stands
-   in the scene: the highest is the pour point or main vent, vent the
-   others. A flat top counts as one point. It also tells you about holes
-   that go right through, which need a blocker or a core.
-3. **Parting.** **Suggest Parting** puts a flat plane at the master's widest
+   least red.
+3. **Pouring & Air.** Suggestions you can move or delete; nothing changes
+   until you say so.
+   * **Best Way Up** tries the master every way up (straight and tilted
+     45°) and lists the best three: least locked surface, then fewest air
+     traps. **Turn** turns the master that way.
+   * **Suggest Pour & Vents** marks a pour point and a vent at every other
+     high point where air stays trapped, for the master poured as it
+     stands. **Fill From Top** pours in at the open top's middle (one-way
+     molds) or the highest point with a clear way up; **Bottom** puts the
+     pour point at a low, thick section, for a feed tube that pushes the air
+     up ahead of the liquid. The box, shell and printed mold put their
+     spout or funnel at your pour point and vents at the other markers. It
+     also tells you about holes right through, which need a blocker or a
+     core.
+   * **Fill Preview** fills the master layer by layer from your pour point
+     and vents (or the suggested pour point alone) and shows in red where
+     air would be trapped. **Vent the Pockets** adds a vent at the top of
+     each one; run the preview again to check. **Detail** sets how fine the
+     preview is.
+4. **Parting.** **Suggest Parting** puts a flat plane at the master's widest
    outline across the pull direction. **Add Parting Plane** adds more, for
    molds in three or more pieces; move and turn them freely. They are
    normal Split cut planes. **Curved Parting** makes a surface that follows
    the widest outline when a flat plane can't; it's an ordinary mesh, so
    edit or sculpt it to move the line.
-4. **Silicone Box.** Builds the printed pieces of a box to pour silicone
+5. **Silicone Box.** Builds the printed pieces of a box to pour silicone
    into round the master:
    * **One Piece**: for a master with a flat back. The back sits down into
      a shallow recess in the base (**Seal**, 0.6 mm), so silicone can't
@@ -367,7 +382,7 @@ Making**, and in the pie menu. Work down the panel:
      a printed **parting board** at the parting from step 3 (the curved
      surface, a level parting plane, or else the widest outline). Round
      **Keys** in the board line the halves up. **Pour Spout & Vents** makes
-     a tapered spout for the highest air trap and a thin vent for each other
+     a tapered spout at your pour point (or the highest air trap) and a thin vent for each other
      one above the parting, each shaped to sit on the master: glue them on
      before pouring. Two-part boxes always part up and down (Z).
    * **Follow Shape** walls follow the master's outline at the silicone
@@ -378,7 +393,7 @@ Making**, and in the pie menu. Work down the panel:
    (for each half of a two-part mold), and **How to Pour** lists the steps.
    **Hollow** makes the master a closed shell to print it with less
    material (no drain hole, so silicone can't get in).
-5. **Skin & Shell.** A thin silicone skin held in a hard printed shell
+6. **Skin & Shell.** A thin silicone skin held in a hard printed shell
    (a mother mold): much less silicone than a box for big masters. The
    shell's inside is the master grown by the **Skin** thickness. It splits
    in two at the parting (as for the two-part box) and its **Flanges** bolt
@@ -396,7 +411,7 @@ Making**, and in the pie menu. Work down the panel:
    Cut the skin along the seam to take the master out. The panel shows the
    silicone for the skin and **How to Make It** lists the steps. It warns
    when the shell grips undercuts that the skin has to flex out of.
-6. **Printed Mold (Concrete, Plaster).** A printed wall round the master,
+7. **Printed Mold (Concrete, Plaster).** A printed wall round the master,
    stiffened by ribs, that splits along every parting plane (level, upright
    or tilted) and the curved parting. Each parting gets a flange with bolts
    (nuts in pockets underneath) and round keys that line the pieces up.
@@ -414,7 +429,7 @@ Making**, and in the pie menu. Work down the panel:
    off the cast, away from its partings. Any that can't, or that are too
    big for the bed, are listed in red. The panel shows how much to mix for
    one cast.
-7. **Plaster Mold (Slip Casting).** The master stands with its opening (a
+8. **Plaster Mold (Slip Casting).** The master stands with its opening (a
    flat top) up. **Build Plaster Mold** makes a printed **spare** to glue on
    the top: a collar that widens as it rises, so the mold holds a reservoir
    of slip, with a small ledge (**Trim Ledge**) that marks where to trim the
@@ -428,7 +443,7 @@ Making**, and in the pie menu. Work down the panel:
    **Plaster** sets how thick it is round the master (25-40 mm soaks up
    the slip's water best). The panel shows the plaster and water to mix, by
    weight (100:70), for each pour.
-8. **Lost Wax (Sprue Tree).** Select the wax patterns (or just the master)
+9. **Lost Wax (Sprue Tree).** Select the wax patterns (or just the master)
    and **Build Sprue Tree**. Each pattern is fed at its thickest part,
    through the side or top so metal runs down into it, by a runner as thick
    as that part (**Runner / Thickness**, within **Min** and **Max**). The
@@ -437,7 +452,7 @@ Making**, and in the pie menu. Work down the panel:
    the flask it needs, the investment to mix and the metal for one pour
    (pick the metal as the cast material: bronze, silver, brass, aluminium
    and pewter are listed).
-9. **Materials & Amounts.** Pick the mold material and the cast material.
+10. **Materials & Amounts.** Pick the mold material and the cast material.
    Smooth-On's Dragon Skin (10 Fast, 10 Medium, 20, 30), Sorta-Clear (18,
    37, 40), Mold Star (15 Slow, 30), Rebound 25, Ecoflex 00-30 and OOMOO 30
    come with the numbers from Smooth-On's data pages, and the panel shows
@@ -450,7 +465,7 @@ Making**, and in the pie menu. Work down the panel:
    to put in your own data sheet's density, ratio, shrinkage and price: the
    presets are typical numbers, not your product's. Slip shrinks as it
    dries, so the panel tells you what to scale the master to.
-10. **Printer & Export.** Pick your printer (Bambu H2D, H2C, H3C, X1 Carbon, A1 mini,
+11. **Printer & Export.** Pick your printer (Bambu H2D, H2C, H3C, X1 Carbon, A1 mini,
    Elegoo Mars 2 Pro, or Custom). It fills in the bed size, and it's the
    same printer and bed as in Split and Scale & Fit, so you set it once.
    FDM and resin each keep their own fit gap and minimum wall. **Export Mold Pieces** writes the selected pieces as

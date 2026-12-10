@@ -332,28 +332,31 @@ class DOTSBENCH_OT_mold_best_direction(_MasterOp, bpy.types.Operator):
 # --------------------------------------------------------------------------
 
 class DOTSBENCH_OT_mold_air_traps(_MasterOp, bpy.types.Operator):
-    """Mark the high points where air gets trapped as the mold fills from
-    below. Pour from the highest; vent the others"""
+    """Suggest where to pour in and where to vent, for the mold poured as
+    the master stands: a marker for the pour point and one at every other
+    high point where air gets trapped. Move or delete them as you like"""
     bl_idname = "dots_bench.mold_air_traps"
-    bl_label = "Find Air Traps"
+    bl_label = "Suggest Pour & Vents"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):
+        from .flow import POUR_KEY, suggest
         s = settings(context)
         master = get_master(context)
         k = mm_to_bu(context)
         m = analysis.Master(context, master)
-        # The mold is poured upright as it stands in the scene.
-        points = analysis.air_traps(m, (0.0, 0.0, 1.0), s.trap_radius * k)
+        pour, vents, how = suggest(m, s, k)
         remove_plan_objects(master, 'AIR_TRAP')
         coll = plan_collection(master)
         size = max(s.trap_radius * k * 0.4, m.size * 0.01)
-        for i, p in enumerate(points):
-            _new_marker(coll, "Pour Point" if i == 0 else "Air Trap",
-                        'AIR_TRAP', p, size)
+        mark = _new_marker(coll, "Pour Point", 'AIR_TRAP', pour, size * 1.5)
+        mark.empty_display_type = 'CONE'
+        mark[POUR_KEY] = True
+        for p in vents:
+            _new_marker(coll, "Vent", 'AIR_TRAP', p, size)
         holes = sum(len(analysis.through_holes(m, a, max(m.size / 120.0, 1e-4)))
                     for a in range(3))
-        msg = "Highest point (pour or main vent) and %d more to vent" % max(len(points) - 1, 0)
+        msg = "Pour at %s; %d vent%s" % (how, len(vents), "" if len(vents) == 1 else "s")
         if holes:
             msg += "; %d hole%s right through: needs a blocker or a core" % (
                 holes, "" if holes == 1 else "s")
@@ -362,9 +365,9 @@ class DOTSBENCH_OT_mold_air_traps(_MasterOp, bpy.types.Operator):
 
 
 class DOTSBENCH_OT_mold_clear_markers(_MasterOp, bpy.types.Operator):
-    """Remove the air trap markers"""
+    """Remove the pour point and vent markers"""
     bl_idname = "dots_bench.mold_clear_markers"
-    bl_label = "Clear Air Traps"
+    bl_label = "Clear Pour & Vents"
     bl_options = {'REGISTER', 'UNDO'}
 
     def execute(self, context):

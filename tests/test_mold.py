@@ -845,6 +845,106 @@ def test_wax_tree_feeds_thickest_part():
     assert not [o for o in bpy.data.objects if o.get("dots_bench_mold_role") == 'WAX_TREE']
 
 
+def _u_shape():
+    """A base with a post up at each end: pour into one post, the other
+    traps air unless it's vented."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((0, 0, 5)) @
+                          Matrix.Diagonal((60.0, 20.0, 10.0, 1.0)))
+    obj = link("U", bm)
+    from dots_bench.core.geometry import apply_booleans
+    for x in (-22.5, 22.5):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation((x, 0, 29)) @
+                              Matrix.Diagonal((15.0, 20.0, 40.0, 1.0)))
+        post = link("Post", bm)
+        apply_booleans(bpy.context, obj, [('UNION', post)])
+        bpy.data.objects.remove(post)
+    for o in bpy.context.selected_objects:
+        o.select_set(False)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    return obj
+
+
+def test_pour_and_vents_then_fill_preview():
+    ctx = reset()
+    from dots_bench.mold import flow
+    obj = _u_shape()
+    s = ctx.scene.dots_bench_mold
+    s.opens, s.fill_from, s.fill_res = 'TWO', 'TOP', 40
+    # No markers: fills from the suggested pour point alone; the other post
+    # traps its air.
+    assert bpy.ops.dots_bench.mold_fill_preview() == {'FINISHED'}
+    assert s.fill_pockets == 1, s.fill_pockets
+    post = 15 * 20 * 39.0
+    assert post * 0.8 < s.fill_trapped < post * 1.15, s.fill_trapped
+    pocket = ops.plan_objects(obj, 'POCKET')[0].location
+    assert pocket.z > 48.0 and abs(abs(pocket.x) - 22.5) < 8.0
+    # Pour point plus a vent on the other post: nothing trapped.
+    assert bpy.ops.dots_bench.mold_air_traps() == {'FINISHED'}
+    marks = ops.plan_objects(obj, 'AIR_TRAP')
+    pour = [o for o in marks if o.get(flow.POUR_KEY)]
+    vents = [o for o in marks if not o.get(flow.POUR_KEY)]
+    assert len(pour) == 1 and len(vents) == 1, marks
+    assert pour[0].location.x * vents[0].location.x < 0   # one on each post
+    assert flow.marker_points(obj)[0] == pour[0].location
+    assert bpy.ops.dots_bench.mold_fill_preview() == {'FINISHED'}
+    assert s.fill_pockets == 0 and not ops.plan_objects(obj, 'FILL_PREVIEW')
+    # Delete the vent: trapped again; Vent the Pockets puts it back.
+    bpy.data.objects.remove(vents[0])
+    assert bpy.ops.dots_bench.mold_fill_preview() == {'FINISHED'}
+    assert s.fill_pockets == 1 and ops.plan_objects(obj, 'FILL_PREVIEW')
+    assert bpy.ops.dots_bench.mold_vent_pockets() == {'FINISHED'}
+    assert len(ops.plan_objects(obj, 'AIR_TRAP')) == 2
+    assert bpy.ops.dots_bench.mold_fill_preview() == {'FINISHED'}
+    assert s.fill_pockets == 0
+    # Bottom filling: the pour point goes low.
+    s.fill_from = 'BOTTOM'
+    assert bpy.ops.dots_bench.mold_air_traps() == {'FINISHED'}
+    pour = [o for o in ops.plan_objects(obj, 'AIR_TRAP') if o.get(flow.POUR_KEY)][0]
+    assert pour.location.z < 5.0
+    from test_fit_split import _Layout
+    from dots_bench.mold import panels
+    holder = type("Holder", (), {})()
+    holder.layout = _Layout()
+    panels.DOTSBENCH_PT_mold_pouring.draw(holder, ctx)
+
+
+def test_open_mold_fills_from_its_top():
+    ctx = reset()
+    obj = frustum(10.0, 14.0, 10.0)    # widens upwards: an open mold's cavity
+    s = ctx.scene.dots_bench_mold
+    s.opens, s.fill_from = 'ONE', 'TOP'
+    assert bpy.ops.dots_bench.mold_air_traps() == {'FINISHED'}
+    marks = ops.plan_objects(obj, 'AIR_TRAP')
+    assert len(marks) == 1          # the open top needs no vent
+    close(marks[0].location.z, 5.0, 1e-3)
+    close(marks[0].location.x, 0.0, 0.1)
+    assert bpy.ops.dots_bench.mold_fill_preview() == {'FINISHED'}
+    assert s.fill_pockets == 0
+
+
+def test_best_way_up_and_turn():
+    ctx = reset()
+    from dots_bench.mold import flow
+    obj = frustum(10.0, 6.0, 10.0)     # narrower at the top
+    s = ctx.scene.dots_bench_mold
+    s.opens = 'ONE'
+    assert bpy.ops.dots_bench.mold_ways_up() == {'FINISHED'}
+    ways = flow.ways_up(s)
+    assert len(ways) == 3
+    up, lock, _drag, traps = ways[0]
+    assert up.z < -0.999, up            # comes out of an open mold upside down
+    assert lock < 0.005
+    assert flow.name_up(up) == "Upside down"
+    assert bpy.ops.dots_bench.mold_turn_up(index=0) == {'FINISHED'}
+    co = np.array([obj.matrix_world @ v.co for v in obj.data.vertices])
+    top = co[co[:, 2] > co[:, 2].max() - 1e-3]
+    close(float(np.hypot(top[:, 0], top[:, 1]).max()), 10.0, 0.01)   # wide end up
+    assert s.direction == 'POS_Z' and s.ways_up == ""
+
+
 def main():
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     failed = 0

@@ -1,5 +1,5 @@
 """Mold Making sidebar panels, in the order the work goes: master, direction,
-parting, silicone box, skin and shell, printed mold, amounts, printer and export."""
+pouring and air, parting, silicone box, skin and shell, printed mold, amounts, printer and export."""
 
 import bpy
 
@@ -70,15 +70,59 @@ class DOTSBENCH_PT_mold_direction(_Sub, bpy.types.Panel):
             col.label(text="Green releases, yellow drags,")
             col.label(text="red locks the mold.")
             col.operator("dots_bench.mold_clear_map", icon='X')
+
+
+class DOTSBENCH_PT_mold_pouring(_Sub, bpy.types.Panel):
+    bl_label = "Pouring & Air"
+
+    def draw(self, context):
+        from .flow import POUR_KEY, name_up, ways_up
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        col = layout.column(align=True)
+        col.operator("dots_bench.mold_ways_up", icon='ORIENTATION_GIMBAL')
+        if s.ways_up and s.ways_up_for == master.name:
+            box = layout.box().column(align=True)
+            for i, (up, lock, _drag, traps) in enumerate(ways_up(s)):
+                row = box.row(align=True)
+                row.label(text="%s: locks %.1f%%, %d trap%s" % (
+                    name_up(up), lock * 100, traps, "" if traps == 1 else "s"))
+                if up.z < 0.999:
+                    row.operator("dots_bench.mold_turn_up", text="Turn").index = i
         layout.separator()
+        layout.label(text="Poured as the master stands:")
+        layout.prop(s, "fill_from", expand=True)
         col = layout.column(align=True)
         col.prop(s, "trap_radius")
         row = col.row(align=True)
         row.operator("dots_bench.mold_air_traps", icon='MOD_FLUIDSIM')
-        n = len(plan_objects(master, 'AIR_TRAP'))
-        if n:
+        marks = plan_objects(master, 'AIR_TRAP')
+        if marks:
             row.operator("dots_bench.mold_clear_markers", text="", icon='X')
-            col.label(text="%d point%s, poured as it stands" % (n, "" if n == 1 else "s"))
+            vents = sum(1 for o in marks if not o.get(POUR_KEY))
+            pour = len(marks) - vents
+            col.label(text="%s%d vent%s: move or delete them" % (
+                "Pour point and " if pour else "", vents, "" if vents == 1 else "s"))
+        col = layout.column(align=True)
+        col.prop(s, "fill_res")
+        row = col.row(align=True)
+        row.operator("dots_bench.mold_fill_preview", icon='MOD_OCEAN')
+        shown = plan_objects(master, 'FILL_PREVIEW') or plan_objects(master, 'POCKET')
+        if shown:
+            row.operator("dots_bench.mold_clear_fill", text="", icon='X')
+        if s.fill_for == master.name:
+            box = layout.box().column(align=True)
+            box.label(text="Filling from %s" % s.fill_used.split(" (")[0])
+            if s.fill_pockets:
+                box.alert = True
+                box.label(text="%d air pocket%s (red), %.0f mm³" % (
+                    s.fill_pockets, "" if s.fill_pockets == 1 else "s", s.fill_trapped),
+                    icon='ERROR')
+                box.alert = False
+                box.operator("dots_bench.mold_vent_pockets", icon='ADD')
+            else:
+                box.label(text="No air trapped", icon='CHECKMARK')
 
 
 class DOTSBENCH_PT_mold_parting(_Sub, bpy.types.Panel):
@@ -592,7 +636,7 @@ class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
         layout.label(text="Select the pieces first.")
 
 
-classes = (DOTSBENCH_PT_mold, DOTSBENCH_PT_mold_direction, DOTSBENCH_PT_mold_parting,
+classes = (DOTSBENCH_PT_mold, DOTSBENCH_PT_mold_direction, DOTSBENCH_PT_mold_pouring, DOTSBENCH_PT_mold_parting,
            DOTSBENCH_PT_mold_box,
            DOTSBENCH_PT_mold_shell,
            DOTSBENCH_PT_mold_printed,

@@ -28,6 +28,7 @@ from bpy.props import EnumProperty
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
+from .flow import marker_points
 from . import analysis, box, build, calc, parting
 from .settings import get_master, printer, settings
 from .box import plane_normal
@@ -362,10 +363,11 @@ def build_printed(context, master, s):
                     holes.append(tool("arm bolts", bb))
                     nuts.append(tool("arm nuts", nb))
         else:
-            traps = [Vector(o.matrix_world.translation) for o in plan_objects(master, 'AIR_TRAP')]
+            traps = marker_points(master)   # your pour point first
             if not traps:
-                traps = [Vector(p) for p in analysis.air_traps(m, up, s.trap_radius * k)]
-            traps = [t for t in sorted(traps, key=lambda t: -t.z)
+                traps = sorted((Vector(p) for p in analysis.air_traps(m, up, s.trap_radius * k)),
+                               key=lambda t: -t.z)
+            traps = [t for t in traps
                      if m.bvh.ray_cast(t + up * (m.size * 1e-4 + 1e-6), up)[0] is None]
             if not traps:
                 raise ValueError("No high point with a clear way up for the funnel")

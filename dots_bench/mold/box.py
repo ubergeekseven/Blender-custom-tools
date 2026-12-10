@@ -445,11 +445,11 @@ def _spout_and_vents(context, master, m, s, top, height, piece, result, k):
     spout at the highest point and a vent at every other air trap above the
     parting. Each one's foot is shaped to sit on the master. Returns their
     volume inside the silicone."""
-    from .ops import plan_objects
-    points = [Vector(o.matrix_world.translation) for o in plan_objects(master, 'AIR_TRAP')]
+    from .flow import marker_points
+    points = marker_points(master)   # your pour point first
     if not points:
         points = [Vector(p) for p in analysis.air_traps(m, (0.0, 0.0, 1.0), s.trap_radius * k)]
-    points.sort(key=lambda p: -p.z)
+        points.sort(key=lambda p: -p.z)
     up = Vector((0.0, 0.0, 1.0))
     sink = 2.0 * k
     vol, skipped = 0.0, 0
