@@ -15,8 +15,9 @@ pieces. (It used to be called Print Splitter.)
 * **Mold Making:** check a master for undercuts and air traps, find the way
   it comes out, lay out the parting, work out how much silicone,
   plaster or concrete to mix, and build the printed parts of a silicone
-  mold (a box to pour it in, or a hard shell round a silicone skin) or a
-  printed mold to pour concrete or plaster straight into.
+  mold (a box to pour it in, or a hard shell round a silicone skin), a
+  printed mold to pour concrete or plaster straight into, a plaster mold
+  for slip casting, or a sprue tree for lost wax.
 * **Export:** 3MF or STL at true millimetre size for the slicer.
 * **My Library:** your own printers, materials, default settings and stamps,
   kept in a folder you choose. Use a synced folder and every computer has
@@ -330,8 +331,8 @@ to make it watertight, or turn *Live Result* off while you place stamps.
 
 Everything you decide before a mold gets made, then the printed parts of a
 silicone mold (a box to pour it in, or a hard shell round a thin skin), or
-a printed mold that concrete or plaster goes straight into. Slip casting and
-wax come next. It's on the **Dot's Bench** tab under **Mold
+a printed mold that concrete or plaster goes straight into, a plaster mold
+for slip casting, or a sprue tree for lost wax. It's on the **Dot's Bench** tab under **Mold
 Making**, and in the pie menu. Work down the panel:
 
 1. **Master.** Select the model (or pick it in **Master**). The panel shows
@@ -413,7 +414,30 @@ Making**, and in the pie menu. Work down the panel:
    off the cast, away from its partings. Any that can't, or that are too
    big for the bed, are listed in red. The panel shows how much to mix for
    one cast.
-7. **Materials & Amounts.** Pick the mold material and the cast material.
+7. **Plaster Mold (Slip Casting).** The master stands with its opening (a
+   flat top) up. **Build Plaster Mold** makes a printed **spare** to glue on
+   the top: a collar that widens as it rises, so the mold holds a reservoir
+   of slip, with a small ledge (**Trim Ledge**) that marks where to trim the
+   cast. Plaster is poured round master and spare inside printed walls and
+   a base, as with the silicone box.
+   * **Drop-Out**: one piece, for cups, bowls and tapered pots. It's poured
+     upside down, the spare standing on the base.
+   * **Two Part**: split at your level parting plane (or the widest
+     outline) with a printed board and round natches.
+
+   **Plaster** sets how thick it is round the master (25-40 mm soaks up
+   the slip's water best). The panel shows the plaster and water to mix, by
+   weight (100:70), for each pour.
+8. **Lost Wax (Sprue Tree).** Select the wax patterns (or just the master)
+   and **Build Sprue Tree**. Each pattern is fed at its thickest part,
+   through the side or top so metal runs down into it, by a runner as thick
+   as that part (**Runner / Thickness**, within **Min** and **Max**). The
+   runners rise to a trunk at **Runner Angle**, the trunk to a pour cup, and
+   a vent runs up from every other high point. The panel lists each runner,
+   the flask it needs, the investment to mix and the metal for one pour
+   (pick the metal as the cast material: bronze, silver, brass, aluminium
+   and pewter are listed).
+9. **Materials & Amounts.** Pick the mold material and the cast material.
    Smooth-On's Dragon Skin (10 Fast, 10 Medium, 20, 30), Sorta-Clear (18,
    37, 40), Mold Star (15 Slow, 30), Rebound 25, Ecoflex 00-30 and OOMOO 30
    come with the numbers from Smooth-On's data pages, and the panel shows
@@ -426,14 +450,14 @@ Making**, and in the pie menu. Work down the panel:
    to put in your own data sheet's density, ratio, shrinkage and price: the
    presets are typical numbers, not your product's. Slip shrinks as it
    dries, so the panel tells you what to scale the master to.
-8. **Printer & Export.** Pick your printer (Bambu H2D, H2C, H3C, X1 Carbon, A1 mini,
+10. **Printer & Export.** Pick your printer (Bambu H2D, H2C, H3C, X1 Carbon, A1 mini,
    Elegoo Mars 2 Pro, or Custom). It fills in the bed size, and it's the
    same printer and bed as in Split and Scale & Fit, so you set it once.
    FDM and resin each keep their own fit gap and minimum wall. **Export Mold Pieces** writes the selected pieces as
    one 3MF or an STL each, each laid on its biggest flat face, and warns
    about any piece too big for the bed.
 
-All the plan objects (draft map, markers, partings, box, shell and mold pieces) go in a **Mold Plans**
+All the plan objects (draft map, markers, partings, box, shell, mold and plaster pieces) go in a **Mold Plans**
 collection, one per master, and are never treated as the master.
 
 The undercut check, air traps, curved parting and amounts are adapted from

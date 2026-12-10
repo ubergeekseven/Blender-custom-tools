@@ -359,6 +359,124 @@ class DOTSBENCH_PT_mold_printed(_Sub, bpy.types.Panel):
                 col.label(text=line)
 
 
+SLIP_STEPS = (
+    "1. Glue the spare on the master's top.",
+    "2. Drop-Out: stand it spare down on the",
+    "   base. Two Part: the board round the",
+    "   lower half. Seal joins with clay.",
+    "3. Coat with mold soap; mix plaster",
+    "   into the water, pour, let it set.",
+    "4. Two Part: take out the board, soap",
+    "   the plaster, pour the second half.",
+    "5. Dry the mold for days before use.",
+    "6. Fill with slip, top it up as the",
+    "   level drops, pour out at the wall",
+    "   thickness you want.",
+    "7. Trim the cast at the ledge line.",
+)
+
+WAX_STEPS = (
+    "1. Print the tree in castable resin or",
+    "   wax, or print it and make it in wax.",
+    "2. Weld each pattern to its runner, the",
+    "   cup on the flask's base.",
+    "3. Weigh the tree: metal is about this",
+    "   weight times the metal's density.",
+    "4. Invest, burn out, cast as usual.",
+)
+
+
+class DOTSBENCH_PT_mold_slip(_Sub, bpy.types.Panel):
+    bl_label = "Plaster Mold (Slip Casting)"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        from .slip import slip_pieces, plaster_needs
+        s = settings(context)
+        master = get_master(context)
+        layout = self.layout
+        if master is None:
+            layout.label(text="Select the master first", icon='INFO')
+            return
+        layout.prop(s, "slip_type", expand=True)
+        layout.prop(s, "plaster_wall")
+        col = layout.column(align=True)
+        col.prop(s, "spare_h")
+        col.prop(s, "spare_taper")
+        col.prop(s, "spare_ledge")
+        if s.slip_type == 'TWO_PART':
+            layout.prop(s, "natch_size")
+            layout.label(text="Splits at your level plane, or")
+            layout.label(text="the widest outline.")
+        row = layout.row(align=True)
+        row.scale_y = 1.3
+        row.operator("dots_bench.mold_build_slip", icon='MOD_BUILD')
+        pieces = slip_pieces(master)
+        if pieces:
+            row.operator("dots_bench.mold_clear_slip", text="", icon='X')
+        if pieces and s.slip_for == master.name and s.slip_plaster >= 0:
+            need = plaster_needs(s, s.slip_plaster)
+            box = layout.box().column(align=True)
+            box.label(text="Plaster for the mold")
+            box.label(text="Plaster %.0f g + water %.0f g" % (need['a'], need['b']))
+            if s.slip_first >= 0:
+                first = plaster_needs(s, s.slip_first)
+                box.label(text="First half: %.0f g + %.0f g" % (first['a'], first['b']))
+        layout.prop(s, "show_slip_steps", icon='HELP')
+        if s.show_slip_steps:
+            col = layout.box().column(align=True)
+            col.scale_y = 0.8
+            for line in SLIP_STEPS:
+                col.label(text=line)
+
+
+class DOTSBENCH_PT_mold_wax(_Sub, bpy.types.Panel):
+    bl_label = "Lost Wax (Sprue Tree)"
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        from .wax import investment_needs
+        s = settings(context)
+        layout = self.layout
+        layout.label(text="Uses the selected patterns, or the master")
+        col = layout.column(align=True)
+        col.prop(s, "wax_feed_ratio")
+        row = col.row(align=True)
+        row.prop(s, "wax_min_feed", text="Min")
+        row.prop(s, "wax_max_feed", text="Max")
+        col = layout.column(align=True)
+        col.prop(s, "wax_angle")
+        col.prop(s, "wax_trunk_d")
+        col.prop(s, "wax_cup_d")
+        col.prop(s, "wax_vent_d")
+        col.prop(s, "wax_flask_gap")
+        row = layout.row(align=True)
+        row.scale_y = 1.3
+        row.operator("dots_bench.mold_wax_tree", icon='MOD_BUILD')
+        trees = [o for o in context.scene.objects
+                 if o.get("dots_bench_mold_role") == 'WAX_TREE']
+        if trees:
+            row.operator("dots_bench.mold_clear_tree", text="", icon='X')
+        if trees and s.wax_for:
+            col = layout.box().column(align=True)
+            for f in s.wax_feeds.split("; "):
+                col.label(text=f)
+            col.label(text="Flask at least %.0f mm across, %.0f mm tall" % (
+                s.wax_flask_d, s.wax_flask_h))
+            inv = investment_needs(s, s.wax_investment)
+            col.label(text="Investment %.0f g + water %.0f g" % (inv['a'], inv['b']))
+            metal = calc.cast_needs(s, s.wax_volume)
+            col.label(text="%s for one pour: %.0f g" % (
+                material_info('CAST', s.cast_material)[0], metal['g']))
+            col.label(text="(the cast material in Materials)")
+        layout.prop(s, "show_wax_steps", icon='HELP')
+        if s.show_wax_steps:
+            col = layout.box().column(align=True)
+            col.scale_y = 0.8
+            for line in WAX_STEPS:
+                col.label(text=line)
+
+
 def _draw_note(layout, note):
     """A material's note, broken into short lines for the sidebar."""
     if note.startswith("Smooth-On data: "):
@@ -477,7 +595,8 @@ class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
 classes = (DOTSBENCH_PT_mold, DOTSBENCH_PT_mold_direction, DOTSBENCH_PT_mold_parting,
            DOTSBENCH_PT_mold_box,
            DOTSBENCH_PT_mold_shell,
-           DOTSBENCH_PT_mold_printed, DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
+           DOTSBENCH_PT_mold_printed,
+           DOTSBENCH_PT_mold_slip, DOTSBENCH_PT_mold_wax, DOTSBENCH_PT_mold_amounts, DOTSBENCH_PT_mold_printer)
 
 
 def register():

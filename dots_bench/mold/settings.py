@@ -61,6 +61,14 @@ CAST_MATERIALS = {
               "1:1 polyurethane or epoxy; check your resin"),
     'SILICONE': ("Silicone", 1.08, 1.0, 1.0, 'WEIGHT', "Part A", "Part B", 0.0,
                  "Silicone parts or skins"),
+    'BRONZE': ("Bronze", 8.8, 1.0, 0.0, 'WEIGHT', "Bronze", "", 0.0,
+               "Silicon bronze; about 10x the wax weight"),
+    'SILVER': ("Sterling silver", 10.36, 1.0, 0.0, 'WEIGHT', "Silver", "", 0.0,
+               "Sterling silver; about 10.5x the wax weight"),
+    'BRASS': ("Brass", 8.5, 1.0, 0.0, 'WEIGHT', "Brass", "", 0.0, "Yellow brass"),
+    'ALUMINIUM': ("Aluminium", 2.7, 1.0, 0.0, 'WEIGHT', "Aluminium", "", 0.0,
+                  "Casting aluminium"),
+    'PEWTER': ("Pewter", 7.3, 1.0, 0.0, 'WEIGHT', "Pewter", "", 0.0, "Lead-free pewter"),
     'CRYSTAL_CLEAR_200': ("Crystal Clear 200", 1.036, 100.0, 90.0, 'WEIGHT', "Part A",
                           "Part B", 0.1, "Smooth-On clear urethane: 100A:90B by weight "
                           "only, pot life 20 min, demold 16 h, full strength 7 days"),
@@ -303,6 +311,56 @@ class MoldSettings(bpy.types.PropertyGroup):
         "move or float up in the wet mix")
     show_printed_steps: BoolProperty(name="How to Pour", default=False)
 
+    # Plaster mold for slip casting.
+    slip_type: EnumProperty(
+        name="Plaster Mold",
+        items=[('DROP_OUT', "Drop-Out", "One piece, for cups, bowls and tapered pots: "
+                "poured upside down with the spare on the base"),
+               ('TWO_PART', "Two Part", "Split at a level parting with a board and "
+                "natches; the spare comes up through the top half")],
+        default='DROP_OUT')
+    plaster_wall: FloatProperty(
+        name="Plaster", default=30.0, min=5.0, soft_max=80.0, precision=0,
+        description="Plaster round the master (mm). Thick plaster soaks up more water: "
+        "25-40 mm is usual")
+    spare_h: FloatProperty(
+        name="Spare Height", default=25.0, min=2.0, soft_max=100.0, precision=1,
+        description="Height of the spare, the reservoir of slip above the piece (mm)")
+    spare_taper: FloatProperty(
+        name="Spare Taper", default=0.0873, min=0.0, max=0.7, subtype='ANGLE',
+        description="How much the spare widens as it rises")
+    spare_ledge: FloatProperty(
+        name="Trim Ledge", default=1.5, min=0.0, soft_max=5.0, precision=1,
+        description="How far the spare stands out past the master's top (mm): a step "
+        "that marks where to trim the cast")
+    natch_size: FloatProperty(
+        name="Natches", default=16.0, min=4.0, soft_max=40.0, precision=0,
+        description="Diameter of the round natches (keys) between plaster parts (mm)")
+    show_slip_steps: BoolProperty(name="How to Make It", default=False)
+
+    # Lost-wax sprue tree.
+    wax_feed_ratio: FloatProperty(
+        name="Runner / Thickness", default=1.0, min=0.3, max=3.0, precision=2,
+        description="Runner diameter for each pattern as a share of its thickest part")
+    wax_min_feed: FloatProperty(name="Smallest Runner", default=3.0, min=0.5,
+                                soft_max=20.0, precision=1, description="mm")
+    wax_max_feed: FloatProperty(name="Biggest Runner", default=12.0, min=1.0,
+                                soft_max=60.0, precision=1, description="mm")
+    wax_trunk_d: FloatProperty(name="Trunk", default=8.0, min=1.0, soft_max=60.0,
+                               precision=1, description="Smallest trunk diameter (mm); "
+                               "it's always at least a quarter wider than the runners")
+    wax_cup_d: FloatProperty(name="Pour Cup", default=30.0, min=4.0, soft_max=150.0,
+                             precision=1, description="Diameter of the pour cup (mm)")
+    wax_vent_d: FloatProperty(name="Vents", default=1.5, min=0.3, soft_max=10.0,
+                              precision=1, description="Diameter of the vents (mm)")
+    wax_angle: FloatProperty(
+        name="Runner Angle", default=0.785398, min=0.1, max=1.4, subtype='ANGLE',
+        description="How steeply the runners rise to the trunk, so metal runs downhill")
+    wax_flask_gap: FloatProperty(
+        name="Flask Gap", default=6.0, min=1.0, soft_max=50.0, precision=1,
+        description="Investment between the tree and the flask's wall and bottom (mm)")
+    show_wax_steps: BoolProperty(name="How to Make It", default=False)
+
     # Printer.
     printer: EnumProperty(
         name="Printer",
@@ -331,6 +389,15 @@ class MoldSettings(bpy.types.PropertyGroup):
     printed_for: StringProperty(default="", options={'HIDDEN'})
     printed_cast: FloatProperty(default=-1.0, options={'HIDDEN'})
     printed_problems: StringProperty(default="", options={'HIDDEN'})
+    slip_for: StringProperty(default="", options={'HIDDEN'})
+    slip_plaster: FloatProperty(default=-1.0, options={'HIDDEN'})
+    slip_first: FloatProperty(default=-1.0, options={'HIDDEN'})
+    wax_for: StringProperty(default="", options={'HIDDEN'})
+    wax_flask_d: FloatProperty(default=0.0, options={'HIDDEN'})
+    wax_flask_h: FloatProperty(default=0.0, options={'HIDDEN'})
+    wax_volume: FloatProperty(default=0.0, options={'HIDDEN'})
+    wax_investment: FloatProperty(default=0.0, options={'HIDDEN'})
+    wax_feeds: StringProperty(default="", options={'HIDDEN'})
 
 
 def settings(context):

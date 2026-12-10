@@ -294,18 +294,26 @@ class BoxResult:
         self.notes = []
 
 
-def build_box(context, master, s):
+def build_box(context, master, s, shape=None, wall=None, box_type=None, top=None,
+              key_size=None, spout=None, role='BOX_PIECE', label="Box"):
     """Make the printed pieces of a poured silicone box round ``master``.
-    Returns a BoxResult; pieces are linked to the master's plan collection."""
+    Returns a BoxResult; pieces are linked to the master's plan collection.
+
+    The others override the settings, for plaster molds: ``shape`` (what the
+    box goes round, e.g. the master with its spare), ``wall`` (mm),
+    ``box_type``, ``top`` (world height of the pour's top), ``key_size``
+    (mm), ``spout`` (bool) and the pieces' ``role`` and ``label``."""
     from .ops import ROLE, plan_collection, remove_plan_objects
+    shape = shape or master
     k = mm_to_bu(context)
     fit, _wall, _bed = printer(s)
-    W, T, fit = s.box_wall * k, s.box_shell * k, fit * k
+    W = (s.box_wall if wall is None else wall) * k
+    T, fit = s.box_shell * k, fit * k
     G = GROOVE * k
-    m = analysis.Master(context, master)
+    m = analysis.Master(context, shape)
     if not len(m.tris):
         raise ValueError("The master has no faces")
-    two = s.box_type == 'TWO_PART'
+    two = (box_type or s.box_type) == 'TWO_PART'
     lo, hi = m.lo, m.hi
     cell = max(min(W / 4.0, m.size / 100.0), m.size / 400.0, 1e-4)
     reach = W + T + fit + RIM * k + cell
@@ -326,13 +334,13 @@ def build_box(context, master, s):
         raise ValueError("Couldn't trace the master's outline")
 
     result = BoxResult()
-    remove_plan_objects(master, 'BOX_PIECE')
+    remove_plan_objects(master, role)
     coll = plan_collection(master)
     temp = []
 
     def piece(name, bm, part):
         obj = _object(context, name, bm, coll)
-        obj[ROLE] = 'BOX_PIECE'
+        obj[ROLE] = role
         obj[PART] = part
         result.pieces.append(obj)
         return obj
@@ -349,19 +357,19 @@ def build_box(context, master, s):
 
     seal = 0.0 if two else s.seal_depth * k
     z0 = float(lo[2]) - W if two else float(lo[2]) + seal   # inside floor
-    top = float(hi[2]) + W
+    top = float(hi[2]) + W if top is None else top
     base_t = G + max(2.0 * k, T)
     try:
         # Ring: the walls, sunk into the base's groove.
-        ring = piece("%s Box Walls" % master.name, prism_bmesh(outer, z0 - G, top), 'RING')
+        ring = piece("%s %s Walls" % (master.name, label), prism_bmesh(outer, z0 - G, top), 'RING')
         _cut(context, ring, [('DIFFERENCE', tool("hole", prism_bmesh(inner, z0 - G - k, top + k)))])
         # Base plate with the groove (and the seal recess for one piece).
-        plate = piece("%s Box Base" % master.name, prism_bmesh(base, z0 - base_t, z0), 'BASE')
+        plate = piece("%s %s Base" % (master.name, label), prism_bmesh(base, z0 - base_t, z0), 'BASE')
         _cut(context, plate, [
             ('DIFFERENCE', tool("groove", prism_bmesh(groove_out, z0 - G, z0 + k))),
             ('UNION', tool("middle", prism_bmesh(groove_in, z0 - G - 0.1 * k, z0))),
-            ('DIFFERENCE', master if seal > 0 else None)])
-        silicone = abs(loop_area(inner)) * (top - z0) - _volume_above(context, master, z0)
+            ('DIFFERENCE', shape if seal > 0 else None)])
+        silicone = abs(loop_area(inner)) * (top - z0) - _volume_above(context, shape, z0)
 
         if two:
             kind, where, name = find_parting(context, master, m)
@@ -385,7 +393,7 @@ def build_box(context, master, s):
                 result.notes.append("Board top at %s" % (name or "the widest outline"))
             brd = piece("%s Parting Board" % master.name,
                         prism_bmesh(board, z0, z_top), 'BOARD')
-            r = s.key_size * 0.5 * k
+            r = (s.key_size if key_size is None else key_size) * 0.5 * k
             keys = foot.spots(W * 0.5 + pad, s.key_count, r + pad + 1.0 * k)
             if len(keys) < s.key_count:
                 result.notes.append("Room for %d of %d keys: try thicker silicone"
@@ -394,10 +402,10 @@ def build_box(context, master, s):
             for x, y in keys:
                 bmesh.ops.create_uvsphere(kb, u_segments=24, v_segments=12, radius=r,
                                           matrix=Matrix.Translation((x, y, height(x, y))))
-            _cut(context, brd, [('INTERSECT', solid), ('DIFFERENCE', master),
+            _cut(context, brd, [('INTERSECT', solid), ('DIFFERENCE', shape),
                                 ('DIFFERENCE', tool("keys", kb) if keys else None)])
             result.first_half = max(silicone - calc.mesh_volume(brd.data), 0.0)
-            if s.add_spout:
+            if s.add_spout if spout is None else spout:
                 rods = _spout_and_vents(context, master, m, s, top, height, piece, result, k)
                 silicone -= rods
                 result.first_half = max(result.first_half - rods, 0.0)

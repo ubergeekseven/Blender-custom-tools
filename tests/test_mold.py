@@ -727,6 +727,124 @@ def test_two_part_box_uses_a_level_plane():
     close(_bounds(board)[1][2], 2.0, 1e-3)
 
 
+def _cup(name="Cup"):
+    from dots_bench.core.geometry import apply_booleans
+    ctx = bpy.context
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=30, radius2=40, depth=70,
+                          matrix=Matrix.Translation((0, 0, 35)))
+    obj = link(name, bm)
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=48, radius1=26, radius2=36, depth=70,
+                          matrix=Matrix.Translation((0, 0, 40)))
+    inner = link("Inner", bm)
+    apply_booleans(ctx, obj, [('DIFFERENCE', inner)])
+    bpy.data.objects.remove(inner)
+    for o in ctx.selected_objects:
+        o.select_set(False)
+    ctx.view_layer.objects.active = obj
+    obj.select_set(True)
+    return obj
+
+
+def _slip_parts(obj):
+    from dots_bench.mold import slip, box
+    return {o[box.PART]: o for o in slip.slip_pieces(obj)}
+
+
+def test_slip_drop_out_mold():
+    ctx = reset()
+    if not build.can_offset():
+        return
+    from dots_bench.mold import box
+    obj = _cup()
+    s = ctx.scene.dots_bench_mold
+    s.slip_type, s.plaster_wall, s.spare_h, s.spare_ledge = 'DROP_OUT', 30.0, 25.0, 1.5
+    assert bpy.ops.dots_bench.mold_build_slip() == {'FINISHED'}
+    parts = _slip_parts(obj)
+    assert set(parts) == {'SPARE', 'RING', 'BASE'}, parts
+    for o in parts.values():
+        assert box.is_closed(o), o.name
+    lo, hi = _bounds(parts['SPARE'])
+    close(lo[2], 70.0, 1e-3)
+    close(hi[2], 95.0, 1e-3)
+    spare = parts['SPARE']
+    foot = max(-v.co.x for v in spare.data.vertices if v.co.z < 70.01)
+    head = max(-v.co.x for v in spare.data.vertices if v.co.z > 94.99)
+    close(foot, 40.0 + 1.5, 1.0)          # the ledge round the rim
+    close(head - foot, 25 * math.tan(s.spare_taper), 0.3)
+    # Upside down: the base is above the spare, the walls reach 30 mm below.
+    assert _bounds(parts['BASE'])[0][2] > 94.0
+    close(_bounds(parts['RING'])[0][2], -30.0, 1.0)
+    assert s.slip_plaster > 1e6 and s.slip_first < 0
+
+
+def test_slip_two_part_mold():
+    ctx = reset()
+    if not build.can_offset():
+        return
+    obj = _cup()
+    s = ctx.scene.dots_bench_mold
+    s.slip_type = 'TWO_PART'
+    ops.add_parting_plane(ctx, obj, 2, 35.0)
+    ctx.view_layer.objects.active = obj
+    assert bpy.ops.dots_bench.mold_build_slip() == {'FINISHED'}
+    parts = _slip_parts(obj)
+    assert set(parts) == {'SPARE', 'RING', 'BASE', 'BOARD'}, parts
+    close(_bounds(parts['BOARD'])[1][2], 35.0, 1e-3)
+    close(_bounds(parts['RING'])[1][2], 95.0, 1e-3)   # the top of the spare
+    assert 0 < s.slip_first < s.slip_plaster
+    from test_fit_split import _Layout
+    from dots_bench.mold import panels
+    s.show_slip_steps = True
+    holder = type("Holder", (), {})()
+    holder.layout = _Layout()
+    panels.DOTSBENCH_PT_mold_slip.draw(holder, ctx)
+    labels = " ".join(str(t) for _a, t in holder.layout.log)
+    assert "First half" in labels and "Trim the cast" in labels, labels
+
+
+def test_wax_tree_feeds_thickest_part():
+    ctx = reset()
+    from dots_bench.mold import box
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=10.0, matrix=Matrix.Translation((40.0, 0.0, 10.0)))
+    cube = link("Charm", bm)
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=8.0,
+                              matrix=Matrix.Translation((0, 0, 10)) @
+                              Matrix.Diagonal((1.5, 1.0, 0.6, 1.0)))
+    pend = link("Pendant", bm)
+    for o in ctx.selected_objects:
+        o.select_set(False)
+    cube.select_set(True)
+    pend.select_set(True)
+    ctx.view_layer.objects.active = pend
+    s = ctx.scene.dots_bench_mold
+    s.wax_feed_ratio, s.wax_min_feed, s.wax_max_feed = 1.0, 3.0, 12.0
+    assert bpy.ops.dots_bench.mold_wax_tree() == {'FINISHED'}
+    trees = [o for o in bpy.data.objects if o.get("dots_bench_mold_role") == 'WAX_TREE']
+    assert len(trees) == 1
+    tree = trees[0]
+    assert box.is_closed(tree)
+    feeds = dict(f.split(": ") for f in s.wax_feeds.split("; "))
+    assert feeds["Charm"].startswith("10.0 mm runner"), feeds
+    assert feeds["Pendant"].startswith("9.6 mm runner"), feeds
+    # The cup is the highest point; the tree doesn't go into the patterns.
+    assert _bounds(tree)[1][2] > 20.0
+    assert s.wax_flask_d > 50 and s.wax_flask_h > 30
+    assert s.wax_investment > 0 and s.wax_volume > 1000 + 0.9 * 4 / 3 * math.pi * 8 ** 3 * 0.9
+    from test_fit_split import _Layout
+    from dots_bench.mold import panels
+    for panel in (panels.DOTSBENCH_PT_mold_wax, panels.DOTSBENCH_PT_mold_slip):
+        holder = type("Holder", (), {})()
+        holder.layout = _Layout()
+        panel.draw(holder, ctx)
+    labels = " ".join(str(t) for _a, t in holder.layout.log)
+    assert bpy.ops.dots_bench.mold_clear_tree() == {'FINISHED'}
+    assert not [o for o in bpy.data.objects if o.get("dots_bench_mold_role") == 'WAX_TREE']
+
+
 def main():
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     failed = 0
