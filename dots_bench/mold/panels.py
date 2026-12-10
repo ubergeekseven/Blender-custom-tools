@@ -157,6 +157,21 @@ OPEN_STEPS = (
     "   peel out the master.",
 )
 
+BLOCK_STEPS = (
+    "1. Glue the hanger's rod on the master;",
+    "   rest the bar across the walls so",
+    "   the master hangs clear of them.",
+    "2. Sit the walls in the base's groove;",
+    "   seal the seam with clay or hot glue.",
+    "3. Pour silicone into a corner until",
+    "   it covers the master; let it cure.",
+    "4. Take off the walls and the bar.",
+    "   Cut the block open with a wavy cut",
+    "   (it lines itself up) and take the",
+    "   master out. The rod's hole is where",
+    "   the cast is poured.",
+)
+
 TWO_STEPS = (
     "1. Glue the spout and vents on the",
     "   master; set it in the board.",
@@ -187,6 +202,8 @@ class DOTSBENCH_PT_mold_box(_Sub, bpy.types.Panel):
         col.prop(s, "box_wall", text="Silicone")
         col.prop(s, "box_shell")
         two = s.box_type == 'TWO_PART'
+        if s.box_type == 'BLOCK':
+            layout.prop(s, "hang_d")
         if two:
             col = layout.column(align=True)
             row = col.row(align=True)
@@ -199,8 +216,18 @@ class DOTSBENCH_PT_mold_box(_Sub, bpy.types.Panel):
                 row.prop(s, "vent_d")
             if s.direction[-1] != 'Z':
                 layout.label(text="Two parts split up and down (Z)", icon='INFO')
-        else:
+        elif s.box_type == 'OPEN':
             layout.prop(s, "seal_depth")
+            from .box import tray_masters
+            n = len(tray_masters(context, master))
+            col = layout.column(align=True)
+            if n > 1:
+                col.label(text="A tray for the %d selected masters" % n, icon='INFO')
+            else:
+                col.label(text="Select more masters for a tray")
+            row = col.row(align=True)
+            row.prop(s, "tray_gap")
+            row.operator("dots_bench.mold_space_masters", text="Space Out")
         row = layout.row(align=True)
         row.scale_y = 1.3
         row.operator("dots_bench.mold_build_box", icon='MOD_BUILD')
@@ -224,7 +251,8 @@ class DOTSBENCH_PT_mold_box(_Sub, bpy.types.Panel):
         if s.show_box_steps:
             col = layout.box().column(align=True)
             col.scale_y = 0.8
-            for line in (TWO_STEPS if two else OPEN_STEPS):
+            for line in {'TWO_PART': TWO_STEPS, 'BLOCK': BLOCK_STEPS}.get(s.box_type,
+                                                                          OPEN_STEPS):
                 col.label(text=line)
         col = layout.column(align=True)
         col.label(text="Print the master with less material:")
@@ -632,6 +660,12 @@ class DOTSBENCH_PT_mold_printer(_Sub, bpy.types.Panel):
         key = "resin" if s.printer == 'RESIN' else "fdm"
         col.prop(s, key + "_fit")
         col.prop(s, key + "_wall")
+        col = layout.column(align=True)
+        col.prop(s, "label_text")
+        row = col.row(align=True)
+        row.prop(s, "label_size", text="Height")
+        row.prop(s, "label_depth")
+        col.operator("dots_bench.mold_label_pieces", icon='FONT_DATA')
         layout.operator("dots_bench.mold_export", icon='EXPORT')
         layout.label(text="Select the pieces first.")
 

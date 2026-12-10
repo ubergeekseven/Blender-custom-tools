@@ -103,6 +103,12 @@ class Footprint:
         if not loops:
             return None
         best = max(loops, key=lambda lp: abs(loop_area(lp)))
+        apart = [lp for lp in loops if lp is not best and not inside(lp[0], best)]
+        if apart or getattr(self, "merged", False):
+            # Separate pieces (masters in a tray): one outline round them all,
+            # and so for every outline after.
+            self.merged = True
+            return hull([p for lp in loops for p in lp])
         return best if loop_area(best) > 0 else best[::-1]
 
     def spots(self, level, count, keep_off, keep=None):
@@ -185,6 +191,35 @@ def contour(field, x0, y0, c, level):
         if len(loop) >= 3:
             loops.append([where(e) for e in loop])
     return loops
+
+
+def inside(p, loop):
+    """Is point ``p`` inside the closed outline ``loop``?"""
+    x, y = p
+    n, hit = len(loop), False
+    for i in range(n):
+        (x1, y1), (x2, y2) = loop[i], loop[(i + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            hit = not hit
+    return hit
+
+
+def hull(points):
+    """Convex hull, anticlockwise."""
+    pts = sorted(set((float(x), float(y)) for x, y in points))
+    if len(pts) < 3:
+        return pts
+
+    def half(seq):
+        out = []
+        for p in seq:
+            while len(out) >= 2 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1]) -
+                                     (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
+                out.pop()
+            out.append(p)
+        return out
+    lower, upper = half(pts), half(reversed(pts))
+    return lower[:-1] + upper[:-1]
 
 
 def loop_area(loop):
@@ -314,6 +349,7 @@ def build_box(context, master, s, shape=None, wall=None, box_type=None, top=None
     if not len(m.tris):
         raise ValueError("The master has no faces")
     two = (box_type or s.box_type) == 'TWO_PART'
+    block = (box_type or s.box_type) == 'BLOCK'
     lo, hi = m.lo, m.hi
     cell = max(min(W / 4.0, m.size / 100.0), m.size / 400.0, 1e-4)
     reach = W + T + fit + RIM * k + cell
@@ -355,8 +391,8 @@ def build_box(context, master, s, shape=None, wall=None, box_type=None, top=None
         temp.append(obj)
         return obj
 
-    seal = 0.0 if two else s.seal_depth * k
-    z0 = float(lo[2]) - W if two else float(lo[2]) + seal   # inside floor
+    seal = 0.0 if two or block else s.seal_depth * k
+    z0 = float(lo[2]) - W if two or block else float(lo[2]) + seal   # inside floor
     top = float(hi[2]) + W if top is None else top
     base_t = G + max(2.0 * k, T)
     try:
@@ -409,6 +445,8 @@ def build_box(context, master, s, shape=None, wall=None, box_type=None, top=None
                 rods = _spout_and_vents(context, master, m, s, top, height, piece, result, k)
                 silicone -= rods
                 result.first_half = max(result.first_half - rods, 0.0)
+        if block:
+            silicone -= _hanger(context, master, shape, m, s, top, outer, piece, k)
         result.silicone = max(silicone, 0.0)
     except Exception:
         for obj in result.pieces:
@@ -418,6 +456,44 @@ def build_box(context, master, s, shape=None, wall=None, box_type=None, top=None
         for obj in temp:
             _remove(obj)
     return result
+
+
+def _hanger(context, master, shape, m, s, top, outer, piece, k):
+    """A bar across the walls' top with a rod down to the master, which
+    hangs from it inside a one-piece block. The rod's foot is shaped to sit
+    on the master; its hole in the cured block is where the cast is poured.
+    Returns the rod's volume inside the silicone."""
+    from .flow import marker_points
+    up = Vector((0.0, 0.0, 1.0))
+    eps = m.size * 1e-4 + 1e-6
+    points = marker_points(master) + sorted(
+        (Vector(p) for p in analysis.air_traps(m, (0.0, 0.0, 1.0), s.trap_radius * k)),
+        key=lambda p: -p.z)
+    points = [p for p in points if m.bvh.ray_cast(p + up * eps, up)[0] is None]
+    if not points:
+        raise ValueError("No point on the master's top with a clear way up for the hanger")
+    p = points[0]
+    r = s.hang_d * 0.5 * k
+    bar_w, bar_h = max(2.0 * r + 4.0 * k, 8.0 * k), max(5.0 * k, r)
+    xs = [q[0] for q in outer]
+    rod_z0 = p.z - 2.0 * k
+    rod_only = bmesh.new()
+    bmesh.ops.create_cone(rod_only, cap_ends=True, segments=32, radius1=r, radius2=r,
+                          depth=top + bar_h * 0.5 - rod_z0,
+                          matrix=Matrix.Translation((p.x, p.y,
+                                                     (top + bar_h * 0.5 + rod_z0) * 0.5)))
+    bar = bmesh.new()
+    bmesh.ops.create_cube(bar, size=1.0, matrix=Matrix.Translation((
+        (min(xs) + max(xs)) * 0.5, p.y, top + bar_h * 0.5)) @ Matrix.Diagonal((
+            max(xs) - min(xs), bar_w, bar_h, 1.0)))
+    obj = piece("%s Hanger" % master.name, bar, 'HANGER')
+    rod = _object(context, "rod", rod_only)
+    rod.hide_viewport = rod.hide_render = True
+    try:
+        _cut(context, obj, [('UNION', rod), ('DIFFERENCE', shape)], 'MANIFOLD')
+    finally:
+        _remove(rod)
+    return math.pi * r * r * max(top - p.z, 0.0)
 
 
 def _volume_above(context, master, z):
@@ -497,6 +573,71 @@ class _MasterOp:
         return context.mode == 'OBJECT'
 
 
+def tray_masters(context, master):
+    """The master, then any other selected meshes that aren't mold pieces,
+    markers or stamps: they go in one tray."""
+    from .ops import ROLE
+    out = [master]
+    for o in context.selected_objects:
+        if o is master or o.type != 'MESH' or o.get(ROLE) or o.get(PART):
+            continue
+        if any(o.get(key) for key in ("ps_cut_plane", "ps_pin_marker", "ps_stamp",
+                                       "ps_stamp_ghost")):
+            continue
+        out.append(o)
+    return out
+
+
+def joined_shape(context, objs):
+    """One temporary object holding all of ``objs``, in world space."""
+    dg = context.evaluated_depsgraph_get()
+    bm = bmesh.new()
+    for o in objs:
+        me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+        me.transform(o.matrix_world)
+        bm.from_mesh(me)
+        bpy.data.meshes.remove(me)
+    obj = _object(context, "tray shape", bm)
+    obj.hide_render = True
+    return obj
+
+
+class DOTSBENCH_OT_mold_space_masters(_MasterOp, bpy.types.Operator):
+    """Lay the selected masters out in a grid on the master's floor, with
+    Gap between them, ready for one tray box"""
+    bl_idname = "dots_bench.mold_space_masters"
+    bl_label = "Space Out Masters"
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        s = settings(context)
+        master = get_master(context)
+        objs = tray_masters(context, master)
+        if len(objs) < 2:
+            self.report({'ERROR'}, "Select two or more masters")
+            return {'CANCELLED'}
+        k = mm_to_bu(context)
+        gap = s.tray_gap * k
+
+        def bounds(o):
+            pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+            return (Vector([min(p[i] for p in pts) for i in range(3)]),
+                    Vector([max(p[i] for p in pts) for i in range(3)]))
+
+        lo0, _hi0 = bounds(master)
+        cols = max(1, math.ceil(math.sqrt(len(objs))))
+        x, y, row_h = lo0.x, lo0.y, 0.0
+        for i, o in enumerate(objs):
+            if i and i % cols == 0:
+                x, y, row_h = lo0.x, y + row_h + gap, 0.0
+            lo, hi = bounds(o)
+            o.location += Vector((x - lo.x, y - lo.y, lo0.z - lo.z))
+            x += (hi.x - lo.x) + gap
+            row_h = max(row_h, hi.y - lo.y)
+        self.report({'INFO'}, "%d masters spaced %.0f mm apart" % (len(objs), s.tray_gap))
+        return {'FINISHED'}
+
+
 class DOTSBENCH_OT_mold_build_box(_MasterOp, bpy.types.Operator):
     """Make the printed pieces of a box to pour silicone into round the
     master: walls, base and, for two parts, the parting board, pour spout and
@@ -517,11 +658,26 @@ class DOTSBENCH_OT_mold_build_box(_MasterOp, bpy.types.Operator):
         if s.box_type == 'TWO_PART' and s.direction[-1] != 'Z':
             self.report({'WARNING'}, "Two-part boxes part across Z (up and down): turn the "
                         "master if it pulls apart another way")
+        masters = tray_masters(context, master)
+        if len(masters) > 1 and s.box_type != 'OPEN':
+            self.report({'ERROR'}, "Only One Piece boxes take several masters: select one")
+            return {'CANCELLED'}
+        for other in masters[1:]:
+            if any("watertight" in p for p in preflight(context, other)):
+                self.report({'ERROR'}, "%s isn't watertight" % other.name)
+                return {'CANCELLED'}
+        shape = joined_shape(context, masters) if len(masters) > 1 else None
         try:
-            result = build_box(context, master, s)
+            result = build_box(context, master, s, shape=shape,
+                               label="Tray" if shape else "Box")
         except (ValueError, RuntimeError) as e:
             self.report({'ERROR'}, str(e))
             return {'CANCELLED'}
+        finally:
+            if shape is not None:
+                _remove(shape)
+        if shape is not None:
+            result.notes.insert(0, "Tray for %d masters" % len(masters))
         to_mm3 = bu_to_mm(context) ** 3
         s.box_silicone = result.silicone * to_mm3
         s.box_first = result.first_half * to_mm3 if result.first_half >= 0 else -1.0
@@ -588,7 +744,7 @@ def box_pieces(master):
 
 
 classes = (DOTSBENCH_OT_mold_build_box, DOTSBENCH_OT_mold_clear_box,
-           DOTSBENCH_OT_mold_hollow_master)
+           DOTSBENCH_OT_mold_hollow_master, DOTSBENCH_OT_mold_space_masters)
 
 
 def register():

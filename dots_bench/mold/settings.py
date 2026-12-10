@@ -215,8 +215,26 @@ class MoldSettings(bpy.types.PropertyGroup):
         items=[('OPEN', "One Piece", "Open-backed mold: the master's flat back sits on the "
                 "floor and the cast is poured into the open back"),
                ('TWO_PART', "Two Part", "Closed mold in two halves: the first is poured "
-                "against a printed parting board, the second against the first")],
+                "against a printed parting board, the second against the first"),
+               ('BLOCK', "Block", "One solid block, cut open once cured: the master hangs "
+                "inside from a printed bar across the walls")],
         default='OPEN')
+    hang_d: FloatProperty(
+        name="Hanger Rod", default=5.0, min=1.0, soft_max=30.0, precision=1,
+        description="Diameter of the rod the master hangs from (mm); its hole in the "
+        "block is where the cast is poured")
+    tray_gap: FloatProperty(
+        name="Gap", default=15.0, min=1.0, soft_max=100.0, precision=0,
+        description="Space between masters in a tray (mm): at least the silicone's "
+        "thickness so each cavity has a wall")
+    label_text: StringProperty(
+        name="Label", default="",
+        description="Text engraved on each piece, before its number. Empty: the "
+        "master's name")
+    label_size: FloatProperty(name="Text Height", default=6.0, min=1.0, soft_max=30.0,
+                              precision=1, description="mm")
+    label_depth: FloatProperty(name="Depth", default=0.6, min=0.1, soft_max=3.0,
+                               precision=2, description="How deep the label is cut (mm)")
     box_shape: EnumProperty(
         name="Walls",
         items=[('FOLLOW', "Follow Shape", "Walls follow the master's outline at the "

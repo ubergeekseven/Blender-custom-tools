@@ -945,6 +945,104 @@ def test_best_way_up_and_turn():
     assert s.direction == 'POS_Z' and s.ways_up == ""
 
 
+def test_block_box_hangs_the_master():
+    ctx = reset()
+    from dots_bench.mold import box
+    obj = link("Ball", sphere(15.0))
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_shape, s.box_wall, s.hang_d = 'BLOCK', 'RECT', 10.0, 5.0
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    parts = _pieces(obj)
+    assert set(parts) == {'RING', 'BASE', 'HANGER'}, parts
+    for o in parts.values():
+        assert box.is_closed(o), o.name
+    lo, hi = _bounds(parts['HANGER'])
+    close(hi[2], 15 + 10 + 5, 1e-3)               # the bar on the walls' top
+    assert lo[2] < 15.0                            # the rod reaches the master
+    close(_bounds(parts['RING'])[1][2], 25.0, 1e-3)
+    close(_bounds(parts['BASE'])[1][2], -25.0, 1e-3)   # silicone under it too
+    rod = math.pi * 2.5 ** 2 * 10.0     # from the ball's top to the walls' top
+    expect = 50.0 ** 3 - calc.world_volume(ctx, obj) - rod
+    close(s.box_silicone, expect, 100.0)
+
+
+def test_tray_box_round_several_masters():
+    ctx = reset()
+    from dots_bench.mold import box
+    objs = []
+    for i, r in enumerate((10.0, 14.0, 8.0)):
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=32, radius1=r, radius2=r * 0.8,
+                              depth=8, matrix=Matrix.Translation((i * 3.0, 0, 4)))
+        objs.append(link("Coaster%d" % i, bm))
+    for o in ctx.selected_objects:
+        o.select_set(False)
+    for o in objs:
+        o.select_set(True)
+    ctx.view_layer.objects.active = objs[0]
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_shape, s.tray_gap, s.box_wall = 'OPEN', 'FOLLOW', 12.0, 8.0
+    assert bpy.ops.dots_bench.mold_space_masters() == {'FINISHED'}
+    b = [_bounds(o) for o in objs]
+    for i in range(len(objs)):
+        for j in range(i + 1, len(objs)):
+            gap = max(b[j][0][0] - b[i][1][0], b[i][0][0] - b[j][1][0],
+                      b[j][0][1] - b[i][1][1], b[i][0][1] - b[j][1][1])
+            assert gap >= 12.0 - 1e-3, (i, j, gap)
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    parts = _pieces(objs[0])
+    assert set(parts) == {'RING', 'BASE'}
+    ring = parts['RING']
+    rlo, rhi = _bounds(ring)
+    for lo, hi in b:
+        assert rlo[0] < lo[0] - 8 and rhi[0] > hi[0] + 8
+        assert rlo[1] < lo[1] - 8 and rhi[1] > hi[1] + 8
+    assert box.is_closed(ring) and box.is_closed(parts['BASE'])
+    expect = sum(calc.world_volume(ctx, o) for o in objs)
+    assert s.box_silicone > expect   # more than the masters themselves
+    # A two-part box takes one master.
+    for o in objs:
+        o.select_set(True)
+    ctx.view_layer.objects.active = objs[0]
+    s.box_type = 'TWO_PART'
+    try:
+        bpy.ops.dots_bench.mold_build_box()
+        assert False, "built a two-part tray"
+    except RuntimeError as e:
+        assert "several masters" in str(e)
+
+
+def test_label_pieces_on_the_outside():
+    ctx = reset()
+    from dots_bench.mold import labels
+    obj = link("Ball", sphere(15.0))
+    s = ctx.scene.dots_bench_mold
+    s.box_type, s.box_shape, s.box_wall = 'BLOCK', 'RECT', 10.0
+    s.label_text, s.label_size, s.label_depth = "AB", 6.0, 0.6
+    assert bpy.ops.dots_bench.mold_build_box() == {'FINISHED'}
+    parts = _pieces(obj)
+    before = {k: len(o.data.vertices) for k, o in parts.items()}
+    assert bpy.ops.dots_bench.mold_label_pieces() == {'FINISHED'}
+    assembly = labels._assembly_bvh(ctx, obj)
+    for key, o in parts.items():
+        assert o.get(labels.LABEL_KEY, "").startswith("AB "), (key, o.get(labels.LABEL_KEY))
+        assert len(o.data.vertices) > before[key]
+        new = [o.matrix_world @ v.co for v in o.data.vertices][before[key]:]
+    # Nothing on the walls' inside or the base's floor.
+    ring = parts['RING']
+    co = np.array([ring.matrix_world @ v.co for v in ring.data.vertices])
+    inner = co[(np.abs(co[:, 0]) < 25.0 - 1e-3) & (np.abs(co[:, 1]) < 25.0 - 1e-3)]
+    assert not len(inner), inner[:3]
+    base = parts['BASE']
+    co = np.array([base.matrix_world @ v.co for v in base.data.vertices])
+    assert not ((co[:, 2] > -25.0 - 0.59) & (co[:, 2] < -25.0 - 1e-3) &
+                (np.abs(co[:, 0]) < 25.0) & (np.abs(co[:, 1]) < 25.0)).any()
+    # Again: already labelled, nothing more cut.
+    counts = [len(o.data.vertices) for o in parts.values()]
+    assert bpy.ops.dots_bench.mold_label_pieces() == {'FINISHED'}
+    assert counts == [len(o.data.vertices) for o in parts.values()]
+
+
 def main():
     tests = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_")]
     failed = 0

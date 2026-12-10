@@ -377,7 +377,15 @@ Making**, and in the pie menu. Work down the panel:
    * **One Piece**: for a master with a flat back. The back sits down into
      a shallow recess in the base (**Seal**, 0.6 mm), so silicone can't
      creep under it; the cast comes out that much shorter. The cast is
-     poured into the open back.
+     poured into the open back. Select several masters for a **tray**: one
+     box round all of them, poured at once. **Space Out** lays the
+     selected masters out in a grid with **Gap** between them.
+   * **Block**: one solid block for a master with no flat back, cut open
+     once cured. The master hangs inside from a printed **hanger**, a bar
+     across the walls' top with a rod (**Hanger Rod**) down to the master's
+     highest point (or your pour point); the rod's hole in the block is
+     where the cast goes in. Cut the block open with a wavy cut so the
+     halves line themselves up.
    * **Two Part**: a closed mold in two halves. The master sits half sunk in
      a printed **parting board** at the parting from step 3 (the curved
      surface, a level parting plane, or else the widest outline). Round
@@ -470,7 +478,12 @@ Making**, and in the pie menu. Work down the panel:
    same printer and bed as in Split and Scale & Fit, so you set it once.
    FDM and resin each keep their own fit gap and minimum wall. **Export Mold Pieces** writes the selected pieces as
    one 3MF or an STL each, each laid on its biggest flat face, and warns
-   about any piece too big for the bed.
+   about any piece too big for the bed. **Label Pieces** engraves the
+   **Label** (or the master's name) and a number on each piece (the
+   selected ones, or all of them), on a flat patch of its outside that
+   never touches the silicone or the cast. A label that won't fit is tried
+   smaller; a piece with no room is named. For a logo or other mark, use
+   **Stamp & Cut** on the pieces with your own shape.
 
 All the plan objects (draft map, markers, partings, box, shell, mold and plaster pieces) go in a **Mold Plans**
 collection, one per master, and are never treated as the master.
