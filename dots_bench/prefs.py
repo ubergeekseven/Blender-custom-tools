@@ -13,6 +13,7 @@ AREAS = (
     ('STAMP', "Stamp & Cut", "Click exact-size shapes onto models"),
     ('MOLD', "Mold Making", "Check masters, lay out partings, work out amounts"),
     ('LIBRARY', "My Library", "Your printers, materials, defaults and stamps"),
+    ('HELP', "Help Videos", "Record help videos of the tools; Live Link"),
 )
 
 
@@ -36,6 +37,11 @@ class DotsBenchPreferences(bpy.types.AddonPreferences):
     show_stamp: BoolProperty(name="Stamp & Cut", default=True, description=AREAS[2][2])
     show_mold: BoolProperty(name="Mold Making", default=True, description=AREAS[3][2])
     show_library: BoolProperty(name="My Library", default=True, description=AREAS[4][2])
+    show_help: BoolProperty(name="Help Videos", default=True, description=AREAS[5][2])
+    video_path: StringProperty(
+        name="Video Folder", subtype='DIR_PATH', default="",
+        description="Where help videos are saved. Empty: Videos\\Dot's Bench Help in "
+        "your home folder")
     library_path: StringProperty(
         name="Library Folder", subtype='DIR_PATH', update=_library_changed,
         description="Folder for your printers, materials, defaults and stamps. Choose a "

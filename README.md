@@ -535,6 +535,42 @@ The .json files can be edited by hand: a printer is
 The folder setting itself is stored with Blender's preferences, so it is set
 once on each computer.
 
+## Help Videos
+
+The **Help Videos** panel (at the bottom of the Dot's Bench tab) records
+how-to videos of the tools, played in your own Blender with captions and
+callouts, ready to put on a website.
+
+- Click a video's button. The window goes full screen on a 16:9 monitor
+  (1080 lines or more, at 100% scaling if there is one), and the video plays
+  in a scene of its own on Blender's monkey head. It's filmed with ffmpeg,
+  which must be installed and on the PATH.
+- Don't move the mouse over Blender or put other windows on top while it
+  plays. **Stop Video** ends it early, and nothing is saved.
+- Afterwards the window, layout and your scene come back, and the video's
+  scene is deleted. In the video folder (set in the panel; by default
+  *Videos\Dot's Bench Help* in your home folder) you get `name.mp4`
+  (1920×1080, 30 fps, no sound) and `name.vtt`, the captions as subtitles
+  for a web player's `<track>`.
+
+The scripts are in `tutorial/scripts.py`: each is a generator that shows
+captions, clicks buttons and moves the view, and yields how many seconds to
+hold. Videos so far: Silicone Box.
+
+### Live Link
+
+**Live Link** lets a program on this computer, such as Claude Code, run Python
+in your open Blender: that's how the videos were written and tested. It only
+listens on 127.0.0.1, needs a key that it writes to
+`%TEMP%\dots_bench_live_link.json` while on, and is off until you turn it on.
+Anything sent through it can change or delete things in your open file, so
+turn it off when you're done. From a terminal:
+
+```
+python tools/live_link_client.py -c "bpy.app.version_string"
+python tools/live_link_client.py some_script.py
+```
+
 ## Units
 
 Settings are in millimetres. By default one Blender unit is one millimetre,
@@ -585,6 +621,7 @@ dots_bench/
   stamp/           Stamp & Cut
   mold/            Mold Making
   userlib/         My Library: your printers, materials, defaults, stamps
+  tutorial/        Help Videos: Live Link, callouts, recorder, video scripts
 ```
 
 A new area is a folder with its own `register()`/`unregister()`, added to

@@ -34,8 +34,9 @@ if "bpy" in locals():
               "fit.references", "fit.panels", "split.autosplit", "split.export",
               "split.panels", "popout", "stamp.tool", "mold.settings", "mold.analysis",
               "mold.parting", "mold.build", "mold.calc", "mold.ops", "mold.flow", "mold.box", "mold.shell", "mold.pmold", "mold.slip", "mold.wax", "mold.labels",
-              "mold.panels",
-              "userlib.ops", "core", "fit", "split", "stamp", "mold", "userlib")
+              "mold.panels", "tutorial.live_link", "tutorial.overlay", "tutorial.runner",
+              "tutorial.scripts", "tutorial.panels",
+              "userlib.ops", "core", "fit", "split", "stamp", "mold", "userlib", "tutorial")
     for _name in _order:
         _m = sys.modules.get(__name__ + "." + _name)
         if _m is not None:
@@ -43,10 +44,10 @@ if "bpy" in locals():
 
 import bpy  # noqa: E402,F401
 
-from . import core, fit, mold, popout, prefs, props, split, stamp, userlib  # noqa: E402
+from . import core, fit, mold, popout, prefs, props, split, stamp, tutorial, userlib  # noqa: E402,E501
 
 # Registration order is also the order of the sidebar panels.
-_modules = (prefs, props, core, fit, split, stamp, mold, userlib, popout)
+_modules = (prefs, props, core, fit, split, stamp, mold, userlib, tutorial, popout)
 
 
 def register():

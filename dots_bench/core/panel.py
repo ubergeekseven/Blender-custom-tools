@@ -38,6 +38,10 @@ def draw_bed(layout, context, fill=False):
     return col
 
 
+# While a help video plays: the names of the only panels to show.
+FOCUS = None
+
+
 class BenchPanel:
     bl_space_type = 'VIEW_3D'
     bl_region_type = 'UI'
@@ -46,4 +50,6 @@ class BenchPanel:
 
     @classmethod
     def poll(cls, context):
+        if FOCUS is not None and cls.__name__ not in FOCUS:
+            return False
         return cls.bench_area is None or area_shown(context, cls.bench_area)

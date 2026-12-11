@@ -13,3 +13,7 @@ tags = ["Mesh", "Modeling", "3D View"]
 blender_version_min = "4.2.0"
 
 license = ["SPDX:GPL-3.0-or-later"]
+
+[permissions]
+network = "Live Link: lets a helper on this computer run scripts in Blender (127.0.0.1 only, off until you turn it on)"
+files = "Saves your library, exports and help videos"
