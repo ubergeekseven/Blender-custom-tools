@@ -12,7 +12,10 @@ MOLD = "DOTSBENCH_PT_mold"
 
 
 def _bounds(obj):
-    co = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    box = [Vector(c) for c in obj.bound_box]
+    if all(c.length == 0 for c in box) and obj.type == 'MESH':
+        box = [v.co for v in obj.data.vertices]   # not evaluated yet
+    co = [obj.matrix_world @ c for c in box]
     lo = Vector([min(c[i] for c in co) for i in range(3)])
     hi = Vector([max(c[i] for c in co) for i in range(3)])
     return lo, hi
@@ -192,6 +195,16 @@ def ready_master(t, parting=True, vents=True):
     return monkey
 
 
+def _hit_from_above(obj, x, y):
+    """World point where a ray straight down at x, y first meets obj."""
+    inv = obj.matrix_world.inverted()
+    lo, hi = _bounds(obj)
+    origin = inv @ Vector((x, y, hi.z + 10))
+    direction = (inv.to_3x3() @ Vector((0, 0, -1))).normalized()
+    ok, co, _n, _i = obj.ray_cast(origin, direction)
+    return obj.matrix_world @ co if ok else None
+
+
 def _span(objs, lift=None):
     """Bounds of objects, as if each were moved by lift[part]."""
     from ..mold.box import PART
@@ -238,20 +251,26 @@ def skin_and_shell(t):
     yield 5.0
     yield from t.click("Build Shell", "dots_bench.mold_build_shell")
     t.sidebar(False)
+    # The parting plane and the pour and vent markers have done their job:
+    # hide them so the pieces read clearly.
+    keep = set(shell_pieces(monkey)) | {monkey}
+    for o in t.scene.objects:
+        if o not in keep:
+            o.hide_set(True)
     yield 2.0
 
     pieces = {}
     for o in shell_pieces(monkey):
         pieces.setdefault(o[PART], o)
-    lift = {'SHELL_TOP': Vector((0, 0, 70)), 'SHELL_BOTTOM': Vector((0, 0, -25)),
-            'STEM': Vector((0, 0, 70))}
+    lift = {'SHELL_TOP': Vector((0, 0, 50)), 'SHELL_BOTTOM': Vector((0, 0, -20)),
+            'STEM': Vector((0, 0, 50))}
     t.caption("Pulled apart: the two shell halves, and the stem the master hangs "
               "from, which later becomes the pour channel for your casts.")
     for part, off in lift.items():
         if part in pieces:
             t.move(pieces[part], off, 2.0)
     lo, hi = _span(shell_pieces(monkey) + [monkey], lift)
-    t.frame(lo, hi, (0.7, -1.0, 0.4), seconds=2.0)
+    t.frame(lo, hi, (0.7, -1.0, 0.4), seconds=2.0, fill=3.7)
     yield 2.2
     items = []
     if 'SHELL_TOP' in pieces:
@@ -273,16 +292,37 @@ def skin_and_shell(t):
 
     t.caption("Ribs stiffen the thin printed wall instead of a solid block, so the "
               "shell prints faster with less plastic.")
-    t.orbit(-70, 5.0)
-    yield 5.5
+    if 'SHELL_TOP' in pieces:
+        top = pieces['SHELL_TOP']
+        lo, hi = _bounds(top)            # already lifted
+        c = (lo + hi) / 2
+        t.view((0.8, -1.0, 0.7), around=c, distance=(hi - lo).length * 1.7, seconds=2.0)
+        yield 2.2
+        # The fins run on a grid through the middle: point at two of them.
+        step = max(s.rib_spacing, s.box_shell * 4)
+        mc = (_bounds(monkey)[0] + _bounds(monkey)[1]) / 2
+        hits = [_hit_from_above(top, mc.x, mc.y - step * 0.45),
+                _hit_from_above(top, mc.x + step * 0.45, mc.y)]
+        t.markers([(p, "Ribs" if i == 0 else "") for i, p in enumerate(hits) if p])
+        t.orbit(-50, 4.5)
+        yield 4.8
+        t.markers([])
+    else:
+        t.orbit(-70, 5.0)
+        yield 5.5
 
     if 'SHELL_BOTTOM' in pieces:
         lo, hi = _bounds(pieces['SHELL_BOTTOM'])
         t.caption("Inside, pockets form lugs on the skin that lock it into the shell, "
                   "so it can't sag or shift while you cast.")
-        t.view((0.25, -0.55, 1.0), around=((lo + hi) / 2), distance=(hi - lo).length * 2.1,
+        hidden = [monkey] + [pieces[p] for p in ('SHELL_TOP', 'STEM') if p in pieces]
+        for o in hidden:
+            o.hide_set(True)
+        t.view((0.3, -0.6, 1.0), around=((lo + hi) / 2), distance=(hi - lo).length * 1.45,
                seconds=2.0)
         yield 5.5
+        for o in hidden:
+            o.hide_set(False)
 
     name = material_info('MOLD', s.mold_material)[0]
     need = calc.mold_needs(s, s.shell_skin)
@@ -290,10 +330,10 @@ def skin_and_shell(t):
     t.caption("The panel works out the skin: %.0f g of %s, mixed as it shows."
               % (need['g'], name))
     lo, hi = _span(shell_pieces(monkey) + [monkey], lift)
-    t.frame(lo, hi, (0.7, -1.0, 0.4), seconds=2.0)
+    t.frame(lo, hi, (0.7, -1.0, 0.4), seconds=2.0, fill=3.7)
     yield 5.0
     s.show_shell_steps = True
-    t.caption("How to Pour lists every step: hang the master, bolt the halves, pour "
+    t.caption("How to Make It lists every step: hang the master, bolt the halves, pour "
               "the skin, then demold. Print the pieces with Printer & Export.")
     yield 7.0
     s.show_shell_steps = False

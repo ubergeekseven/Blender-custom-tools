@@ -80,6 +80,15 @@ def _pump():
             done.set()
     except queue.Empty:
         pass
+    # Put the key file back if something cleared it from the temp folder.
+    _state["checked"] = _state.get("checked", 0) + 1
+    if _state["checked"] % 40 == 0 and not os.path.exists(INFO_FILE):
+        try:
+            with open(INFO_FILE, "w", encoding="utf-8") as f:
+                json.dump({"port": _state["port"], "key": _state["key"],
+                           "pid": os.getpid()}, f)
+        except OSError:
+            pass
     return 0.05
 
 

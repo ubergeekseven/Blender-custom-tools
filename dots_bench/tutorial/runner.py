@@ -532,7 +532,7 @@ class Tutor:
         start = (rv3d.view_rotation.copy(), rv3d.view_location.copy(), rv3d.view_distance)
         self._animate(seconds, lambda f: self._set_view(start, (rot, target, dist), f))
 
-    def frame(self, lo, hi, direction=(0.3, -1.0, 0.45), seconds=0.0):
+    def frame(self, lo, hi, direction=(0.3, -1.0, 0.45), seconds=0.0, fill=4.2):
         """Fit the box lo..hi in the part of the view the caption and the
         sidebar leave free."""
         lo, hi = Vector(lo), Vector(hi)
@@ -545,7 +545,7 @@ class Tutor:
         # Aim a little low and right so the model sits up and left of the
         # caption and the sidebar.
         target = centre - up * r * 0.28 + right * r * 0.30
-        self.view(direction, around=target, distance=r * 4.2, seconds=seconds)
+        self.view(direction, around=target, distance=r * fill, seconds=seconds)
 
     def _set_view(self, a, b, f):
         rv3d = self.space.region_3d

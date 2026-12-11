@@ -177,6 +177,8 @@ def draw_view():
             bx = p.x - 70 * u - bw if left else p.x + 70 * u
             bx = max(10 * u, min(bx, vw - bw - 10 * u))
             by = max(p.y + 40 * u, floor)
+            if by + bh > region.height - 50 * u:      # keep it on screen
+                by = max(floor, p.y - 40 * u - bh)
             while any(bx < x + w + 8 * u and x < bx + bw + 8 * u and
                       by < y + h + 8 * u and y < by + bh + 8 * u for x, y, w, h in placed):
                 by += bh + 8 * u
