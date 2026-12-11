@@ -555,7 +555,8 @@ callouts, ready to put on a website.
 
 The scripts are in `tutorial/scripts.py`: each is a generator that shows
 captions, clicks buttons and moves the view, and yields how many seconds to
-hold. Videos so far: Silicone Box.
+hold. Videos so far: Silicone Box, Skin & Shell, Printed Mold, Plaster Mold,
+Lost Wax.
 
 ### Live Link
 

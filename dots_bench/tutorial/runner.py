@@ -24,6 +24,7 @@ import ctypes
 import math
 import os
 import subprocess
+import tempfile
 import threading
 import time
 import traceback
@@ -258,12 +259,19 @@ class Recorder:
 
     def _watch(self):
         buf = b""
-        for chunk in iter(lambda: self.proc.stderr.read(64), b""):
-            buf += chunk
-            if not self.started.is_set() and (b"Press [q]" in buf or b"frame=" in buf):
-                self.t0 = time.monotonic()
-                self.started.set()
-            buf = buf[-4096:]
+        # ffmpeg's messages, for tracing a bad capture (%TEMP%, last video).
+        log = open(os.path.join(tempfile.gettempdir(), "dots_bench_capture.log"), "wb")
+        try:
+            for chunk in iter(lambda: self.proc.stderr.read(64), b""):
+                buf += chunk
+                if not self.started.is_set() and (b"Press [q]" in buf or b"frame=" in buf):
+                    self.t0 = time.monotonic()
+                    self.started.set()
+                    log.write(b"[started]\n")
+                log.write(chunk.replace(b"\r", b"\n") if b"frame=" not in chunk else b"")
+                buf = buf[-4096:]
+        finally:
+            log.close()
         self.started.set()
 
     def stop(self):
