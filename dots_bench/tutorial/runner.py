@@ -33,6 +33,8 @@ from mathutils import Matrix, Quaternion, Vector
 
 from . import overlay
 
+# Longer than this, a busy moment is cut out of the video (seconds).
+CUT_OVER = 0.25
 TICK = 1.0 / 30.0
 SCENE_NAME = "Dot's Bench Help"
 
@@ -277,16 +279,26 @@ class Recorder:
         except subprocess.TimeoutExpired:
             self.proc.kill()
 
-    def finish(self, cues, end):
-        """Make the 1080p MP4 and the subtitles (in the background)."""
+    def finish(self, cues, end, cuts=()):
+        """Make the 1080p MP4 and the subtitles (in the background), leaving
+        out ``cuts``: (start, end) seconds where Blender was busy and the
+        picture stood still."""
+        cuts = sorted(cuts)
+
+        def shift(t):
+            return t - sum(min(max(t - a, 0.0), b - a) for a, b in cuts)
         with open(self.vtt, "w", encoding="utf-8") as f:
             f.write("WEBVTT\n\n")
             for i, (t, text) in enumerate(cues):
                 t1 = cues[i + 1][0] if i + 1 < len(cues) else end
                 if text and t1 > t:
-                    f.write("%s --> %s\n%s\n\n" % (_ts(t), _ts(t1), text))
-        vf = ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
-              "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x101216,fps=30")
+                    f.write("%s --> %s\n%s\n\n" % (_ts(shift(t)), _ts(shift(t1)), text))
+        vf = ""
+        if cuts:
+            vf = ("select='not(%s)',setpts=N/30/TB," %
+                  "+".join("between(t,%.3f,%.3f)" % c for c in cuts))
+        vf += ("scale=1920:1080:force_original_aspect_ratio=decrease:flags=lanczos,"
+               "pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x101216,fps=30")
         cmd = ["ffmpeg", "-hide_banner", "-y", "-i", self.raw, "-vf", vf, "-c:v", "libx264",
                "-preset", "slow", "-crf", "20", "-pix_fmt", "yuv420p",
                "-movflags", "+faststart", "-an", self.mp4]
@@ -325,6 +337,8 @@ class Tutor:
         self.wait_until = 0.0
         self.anims = []
         self.cues = []
+        self.cuts = []
+        self.first_hold = None
         self.steps = 0
         self.total_steps = 0
         self.saved = {}
@@ -443,8 +457,9 @@ class Tutor:
     # -- callouts -----------------------------------------------------------
 
     def _cue(self, text):
-        if self.recorder is not None and self.recorder.t0 is not None:
-            self.cues.append((time.monotonic() - self.recorder.t0, text))
+        if self.recorder is not None:
+            t0 = self.recorder.t0
+            self.cues.append((time.monotonic() - t0 if t0 is not None else 0.0, text))
 
     def title(self, title, sub=""):
         overlay.STATE["title"] = (title, sub)
@@ -560,6 +575,12 @@ class Tutor:
         _current["tutor"] = self
         try:
             self.setup()
+            # Everything before the script's first hold (setting up the
+            # model, the title card) happens before filming starts.
+            try:
+                self.first_hold = float(next(self.gen) or 0)
+            except StopIteration:
+                self.first_hold = 0.0
             # Let the window settle into full screen before filming it.
             self.state = "settling"
             self.wait_until = time.monotonic() + 1.5
@@ -592,7 +613,7 @@ class Tutor:
                 if not self.recorder.started.wait(0):
                     return 0.1
                 self.state = "playing"
-                self.wait_until = now + 0.5
+                self.wait_until = now + (self.first_hold or 0.5)
             if self.anims:
                 keep = []
                 for t0, dur, fn, ease in self.anims:
@@ -604,12 +625,18 @@ class Tutor:
             overlay.redraw()
             if now < self.wait_until or self.anims:
                 return TICK
+            busy_from = time.monotonic()
             try:
                 hold = next(self.gen)
             except StopIteration:
                 self._end()
                 return None
-            self.wait_until = time.monotonic() + float(hold or 0)
+            busy_to = time.monotonic()
+            t0 = self.recorder.t0 if self.recorder is not None else None
+            if t0 is not None and busy_to - busy_from > CUT_OVER:
+                # Blender stood still working: cut that out of the video.
+                self.cuts.append((busy_from - t0 + 0.1, busy_to - t0))
+            self.wait_until = busy_to + float(hold or 0)
             return TICK
         except Exception:
             self.error = traceback.format_exc()
@@ -630,7 +657,7 @@ class Tutor:
         except Exception:
             traceback.print_exc()
         if self.recorder is not None and self.recorder.t0 is not None and not self.error:
-            self.recorder.finish(self.cues, end)
+            self.recorder.finish(self.cues, end, self.cuts)
         self.state = "failed" if self.error else "done"
 
 

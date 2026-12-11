@@ -175,6 +175,134 @@ def silicone_box(t):
     yield 2.5
 
 
+def ready_master(t, parting=True, vents=True):
+    """The monkey, checked and ready (done before filming starts): solid,
+    parting suggested, pour point and vents placed."""
+    monkey = add_monkey(t)
+    t.op("dots_bench.mold_repair", mode='REBUILD')
+    s = t.scene.dots_bench_mold
+    s.opens, s.direction = 'TWO', 'POS_Z'
+    if parting:
+        t.op("dots_bench.mold_suggest_parting")
+    if vents:
+        t.op("dots_bench.mold_air_traps")
+    for o in t.scene.objects:
+        o.select_set(o == monkey)
+    t.window.view_layer.objects.active = monkey
+    return monkey
+
+
+def _span(objs, lift=None):
+    """Bounds of objects, as if each were moved by lift[part]."""
+    from ..mold.box import PART
+    lift = lift or {}
+    los, his = [], []
+    for o in objs:
+        lo, hi = _bounds(o)
+        off = lift.get(o.get(PART), Vector())
+        los.append(lo + off)
+        his.append(hi + off)
+    return (Vector([min(v[i] for v in los) for i in range(3)]),
+            Vector([max(v[i] for v in his) for i in range(3)]))
+
+
+def skin_and_shell(t):
+    from ..mold import calc
+    from ..mold.box import PART
+    from ..mold.shell import shell_pieces
+    from ..mold.settings import material_info
+    s = t.scene.dots_bench_mold
+    monkey = ready_master(t)
+    shell = "DOTSBENCH_PT_mold_shell"
+    t.focus(MOLD, shell)
+    t.view((0.55, -1.0, 0.35), around=(0, 0, 0), distance=190)
+    t.title("Skin & Shell", "Dot's Bench  |  Mold Making")
+    yield 3.5
+
+    t.caption("A mother mold: a thin silicone skin held in a hard printed shell. "
+              "It takes far less silicone than a box.")
+    t.orbit(35, 4.0)
+    yield 4.5
+
+    t.caption("The monkey is already solid, with a parting and vents suggested "
+              "(see the Silicone Box video).", step=False)
+    yield 3.5
+
+    t.sidebar(True)
+    s.skin_method = 'POURED'
+    t.caption("Poured: the shell closes round the master, which hangs from a printed "
+              "stem, and silicone is poured into the gap. Brushed: you paint the skin on.")
+    yield 5.0
+    t.caption("Skin is how thick the silicone is. Below it: the printed wall, the "
+              "flanges and bolts, the lugs that hold the skin, and the ribs.", step=False)
+    yield 5.0
+    yield from t.click("Build Shell", "dots_bench.mold_build_shell")
+    t.sidebar(False)
+    yield 2.0
+
+    pieces = {}
+    for o in shell_pieces(monkey):
+        pieces.setdefault(o[PART], o)
+    lift = {'SHELL_TOP': Vector((0, 0, 70)), 'SHELL_BOTTOM': Vector((0, 0, -25)),
+            'STEM': Vector((0, 0, 70))}
+    t.caption("Pulled apart: the two shell halves, and the stem the master hangs "
+              "from, which later becomes the pour channel for your casts.")
+    for part, off in lift.items():
+        if part in pieces:
+            t.move(pieces[part], off, 2.0)
+    lo, hi = _span(shell_pieces(monkey) + [monkey], lift)
+    t.frame(lo, hi, (0.7, -1.0, 0.4), seconds=2.0)
+    yield 2.2
+    items = []
+    if 'SHELL_TOP' in pieces:
+        lo, hi = _bounds(pieces['SHELL_TOP'])
+        items.append((Vector(((lo.x + hi.x) / 2, lo.y, (lo.z + hi.z) / 2)), "Shell top"))
+    if 'SHELL_BOTTOM' in pieces:
+        lo, hi = _bounds(pieces['SHELL_BOTTOM'])
+        items.append((Vector(((lo.x + hi.x) / 2, lo.y, (lo.z + hi.z) / 2)), "Shell bottom"))
+        items.append((Vector((hi.x - s.flange_w / 2, (lo.y + hi.y) / 2, hi.z)),
+                      "Flange, bolt holes"))
+    if 'STEM' in pieces:
+        lo, hi = _bounds(pieces['STEM'])
+        items.append((Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, hi.z)), "Stem"))
+    items.append((monkey.matrix_world.translation + Vector((0, 0, _bounds(monkey)[1].z * 0.6)),
+                  "Master"))
+    t.markers(items)
+    yield 6.0
+    t.markers([])
+
+    t.caption("Ribs stiffen the thin printed wall instead of a solid block, so the "
+              "shell prints faster with less plastic.")
+    t.orbit(-70, 5.0)
+    yield 5.5
+
+    if 'SHELL_BOTTOM' in pieces:
+        lo, hi = _bounds(pieces['SHELL_BOTTOM'])
+        t.caption("Inside, pockets form lugs on the skin that lock it into the shell, "
+                  "so it can't sag or shift while you cast.")
+        t.view((0.25, -0.55, 1.0), around=((lo + hi) / 2), distance=(hi - lo).length * 2.1,
+               seconds=2.0)
+        yield 5.5
+
+    name = material_info('MOLD', s.mold_material)[0]
+    need = calc.mold_needs(s, s.shell_skin)
+    t.sidebar(True)
+    t.caption("The panel works out the skin: %.0f g of %s, mixed as it shows."
+              % (need['g'], name))
+    lo, hi = _span(shell_pieces(monkey) + [monkey], lift)
+    t.frame(lo, hi, (0.7, -1.0, 0.4), seconds=2.0)
+    yield 5.0
+    s.show_shell_steps = True
+    t.caption("How to Pour lists every step: hang the master, bolt the halves, pour "
+              "the skin, then demold. Print the pieces with Printer & Export.")
+    yield 7.0
+    s.show_shell_steps = False
+    t.sidebar(False)
+    t.title("Skin & Shell", "Dot's Bench  |  Mold Making")
+    yield 2.5
+
+
 SCRIPTS = {
     "mold-silicone-box": ("Silicone Box", silicone_box, 9),
+    "mold-skin-shell": ("Skin & Shell", skin_and_shell, 7),
 }
